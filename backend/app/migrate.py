@@ -43,8 +43,8 @@ def upgrade(url: str | None = None) -> None:
     if url.startswith("sqlite:///"):
         db_file = Path(url.replace("sqlite:///", "", 1))
         if db_file.exists() and db_file.stat().st_size > 0:
-            backup_dir = BACKEND_DIR / "backups"
-            backup_dir.mkdir(exist_ok=True)
+            backup_dir = get_settings().resolved_backup_dir
+            backup_dir.mkdir(parents=True, exist_ok=True)
             target = backup_dir / f"pre-migration-{datetime.now():%Y%m%d-%H%M%S}.db"
             shutil.copy2(db_file, target)
             log.info("마이그레이션 전 백업: %s", target.name)

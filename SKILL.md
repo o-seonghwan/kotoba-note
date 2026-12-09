@@ -102,8 +102,10 @@
 - 로그에는 예외 종류만 남기고 API Key·이미지·가사·단어 내용은 남기지 않는다.
 - E2E 화면 확인은 임시 DB·임시 백업 폴더를 쓰는 테스트 서버로만 한다. 실제 `kotoba.db`로 확인하지 않는다.
 - 새 무거운 라이브러리(차트 등)는 그 화면만 `React.lazy`로 불러온다.
-- GitHub Pages: API 호출은 반드시 `client.ts`의 `API_BASE`를 붙인다(직접 `/api/...` 금지). 화면 안 링크는 React Router(`basename`)로, 정적 파일은 `import.meta.env.BASE_URL` 기준으로.
-  Pages에는 화면만 배포하고 백엔드 비밀값·데이터는 절대 Pages 빌드에 넣지 않는다(`VITE_` 변수는 화면에 그대로 노출됨).
+- API 호출은 반드시 `client.ts`의 `request`/`API_BASE`를 거친다(401이면 로그인 화면으로 돌아가는 처리가 여기에 있음). 화면 안 링크는 React Router로.
+- 클라우드 비밀값(`GEMINI_API_KEY`, `APP_PASSWORD_HASH`, `SESSION_SECRET`)은 Railway Variables에만. Dockerfile·저장소·`VITE_` 변수(화면에 노출됨)에 넣지 않는다.
+- 새 API는 기본으로 로그인이 필요하다. 로그인 없이 열어야 하면 `main.py`의 `PUBLIC_API`에 넣고 이유를 주석으로 남긴다.
+- 데이터 경로는 `DATABASE_URL`·`BACKUP_DIR` 설정으로만 바꾼다(클라우드: `/data`). 코드에 경로를 박지 않는다.
 
 ## 5. 코드 구조 규칙
 

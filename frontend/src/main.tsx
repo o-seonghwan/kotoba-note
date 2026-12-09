@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./index.css";
 import { AppShell } from "./components/AppShell";
 import { AppProvider } from "./lib/AppContext";
+import { AuthGate } from "./lib/auth";
 import HomePage from "./pages/HomePage";
 import WordsPage from "./pages/WordsPage";
 import WordDetailPage from "./pages/WordDetailPage";
@@ -36,6 +37,7 @@ import { Link } from "react-router-dom";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    <AuthGate>
     <AppProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/+$/, "") || undefined}>
         <Routes>
@@ -70,5 +72,6 @@ createRoot(document.getElementById("root")!).render(
         </Routes>
       </BrowserRouter>
     </AppProvider>
+    </AuthGate>
   </StrictMode>,
 );

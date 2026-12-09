@@ -47,9 +47,10 @@ kotoba-note/
 - **로컬 전용·교차 출처 차단(7단계)**: 서버는 `127.0.0.1`에만 연다. CORS는 허용 화면 주소만 응답을 읽게 하고, `main.py`의 출처 검사 미들웨어가
   허용 목록(`FRONTEND_ORIGIN`, `http://localhost:5173`, `http://127.0.0.1:5173`)에 없는 `Origin`의 POST·PUT·PATCH·DELETE를 403으로 거절한다
   (다른 웹사이트가 폼 전송으로 가져오기·복구·초기화를 일으키는 CSRF 방지). `Origin`이 없는 요청(curl·테스트)은 허용.
-- **배포 방식**: 화면(`frontend/dist`)만 GitHub Pages(`/kotoba-note/` 경로)로 배포하고, 백엔드는 사용자 PC의 `127.0.0.1:8000`에서 실행한다.
-  빌드 시 `PAGES_BASE`(경로)·`VITE_API_BASE`(백엔드 주소)를 넣고, 개발 모드는 둘 다 비워 Vite 프록시를 쓴다.
-  https 화면 → 로컬 백엔드 요청은 브라우저의 로컬 네트워크 접근 사전 확인(`Access-Control-Request-Private-Network`)을 거치며, 허용 출처에만 응답한다.
+- **배포 방식(클라우드)**: Railway에서 Docker 이미지 하나가 빌드된 화면(`/app/static`)과 API(`/api`)를 **같은 주소**로 제공한다.
+  DB·백업은 Railway Volume(`/data`)의 SQLite. 같은 주소라 로그인 쿠키(HttpOnly·Secure·SameSite=Lax)가 휴대폰 브라우저에서도 막히지 않고, 홈 화면 설치(PWA)가 된다.
+  `APP_PASSWORD_HASH`가 있으면 `main.py`의 `_guard` 미들웨어가 공개 API(`/api/health`, `/api/auth/*`) 외에는 세션을 요구한다(401). 없으면 내 PC 전용 모드(로그인 없음).
+  출처 검사는 허용 목록 + 같은 주소(프록시의 `X-Forwarded-Host/Proto` 기준)를 통과시킨다. GitHub Pages는 클라우드 주소 안내 페이지만 배포한다.
 - **지연 로딩(7단계)**: Recharts를 쓰는 통계·복습 센터·가사 분석 화면은 `React.lazy`로 분리해 첫 화면 번들을 줄인다.
 
 ---

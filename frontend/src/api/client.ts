@@ -19,14 +19,14 @@ export class ApiError extends Error {
 }
 
 /**
- * 백엔드 주소. 개발(npm run dev)에서는 비워 두고 Vite 프록시(/api → 127.0.0.1:8000)를 쓴다.
- * GitHub Pages 빌드에서는 VITE_API_BASE=http://127.0.0.1:8000 → 화면은 Pages, 데이터·AI는 내 PC 백엔드.
+ * 백엔드 주소. 기본은 비워 두고 같은 주소의 /api 를 쓴다
+ * (개발: Vite 프록시 → 127.0.0.1:8000 / 클라우드: 같은 서버가 화면과 API를 함께 제공).
+ * 화면을 다른 주소에서 열 때만 빌드 변수 VITE_API_BASE 로 백엔드 주소를 넣는다.
  */
 export const API_BASE = String(import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
-export const IS_REMOTE_UI = API_BASE !== "";
-const OFFLINE_MSG = IS_REMOTE_UI
-  ? "내 PC의 백엔드에 연결할 수 없습니다. PC에서 scripts\\run-backend.bat 을 실행했는지, 브라우저가 ‘로컬 네트워크 접근’을 허용했는지 확인해 주세요."
-  : "서버에 연결할 수 없습니다. 백엔드(run.bat)가 실행 중인지 확인해 주세요.";
+const OFFLINE_MSG = "서버에 연결할 수 없습니다. 인터넷 연결을 확인하거나, 내 PC에서 쓰는 중이면 백엔드(run.bat)가 실행 중인지 확인해 주세요.";
+/** 로그인이 풀렸을 때(세션 만료 등) 앱이 로그인 화면으로 돌아가도록 알리는 이벤트 이름 */
+export const UNAUTHORIZED_EVENT = "kotoba:unauthorized";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
@@ -44,6 +44,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
   if (!res.ok) {
     const detail = (data as { detail?: unknown })?.detail;
     let message = `요청을 처리하지 못했습니다. (오류 ${res.status})`;
@@ -75,6 +76,9 @@ export interface WordQuery {
 }
 
 export const api = {
+  authStatus: () => request<{ auth_required: boolean; authenticated: boolean }>("/api/auth/status"),
+  login: (password: string) => request<{ ok: boolean }>("/api/auth/login", { method: "POST", body: json({ password }) }),
+  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   health: () => request<{ status: string; ai_enabled: boolean; ai_model: string | null; morph_available: boolean; max_upload_mb: number }>("/api/health"),
   options: () => request<MetaOptions>("/api/meta/options"),
 

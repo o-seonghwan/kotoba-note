@@ -1,10 +1,11 @@
-# 화면(frontend)만 GitHub Pages 로 배포한다. 백엔드·DB·Gemini Key 는 배포하지 않는다(내 PC에서 실행).
-name: Deploy frontend to GitHub Pages
+# GitHub Pages: 클라우드(Railway) 주소로 옮겨 가는 안내 페이지만 배포한다.
+# 저장소 Settings → Secrets and variables → Actions → Variables 에 CLOUD_URL(예: https://xxx.up.railway.app)을 넣으면 자동 이동한다.
+name: Deploy redirect page to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: ["frontend/**", ".github/workflows/pages.yml"]
+    paths: [".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,27 +20,29 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - name: Build
-        run: npm run build
+      - name: Make redirect page
         env:
-          PAGES_BASE: /${{ github.event.repository.name }}/
-          VITE_API_BASE: http://127.0.0.1:8000
-      # 새로고침·주소 직접 입력 시에도 앱이 열리도록 404 페이지를 앱으로 대체
-      - run: cp dist/index.html dist/404.html
+          CLOUD_URL: ${{ vars.CLOUD_URL }}
+        run: |
+          mkdir site
+          if [ -n "$CLOUD_URL" ]; then
+            URL="${CLOUD_URL%/}/"
+            META="<meta http-equiv=\"refresh\" content=\"0; url=$URL\">"
+            BODY="<p>코토바 노트가 새 주소로 옮겨졌습니다. 자동으로 이동하지 않으면 <a href=\"$URL\">$URL</a> 을 눌러 주세요.</p>"
+          else
+            META=""
+            BODY="<p>코토바 노트는 클라우드 주소로 옮기는 중입니다.</p>"
+          fi
+          cat > site/index.html <<HTML
+          <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          $META<title>코토바 노트</title></head>
+          <body style="font-family:sans-serif;padding:2rem;line-height:1.6">$BODY</body></html>
+          HTML
+          cp site/index.html site/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: frontend/dist
+          path: site
 
   deploy:
     needs: build

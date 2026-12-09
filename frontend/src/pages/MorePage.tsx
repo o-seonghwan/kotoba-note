@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
-import { BarChart3, BookOpenText, ChevronRight, Database, GitCompareArrows, ListX, Music, Settings } from "lucide-react";
+import { useState } from "react";
+import { BarChart3, BookOpenText, ChevronRight, Database, GitCompareArrows, ListX, LogOut, Music, Settings } from "lucide-react";
 import { TopBar } from "../components/AppShell";
-import { Card } from "../components/ui";
+import { Card, ConfirmDialog } from "../components/ui";
+import { useAuth } from "../lib/auth";
 
 const ITEMS = [
   { to: "/stats", Icon: BarChart3, title: "학습 통계", desc: "학습량·정답률·학습 달력·노래별 완료율" },
@@ -15,6 +17,9 @@ const ITEMS = [
 
 /** 더보기 — 하단 탭에 없는 화면 모음 */
 export default function MorePage() {
+  const { authRequired, logout } = useAuth();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
     <div>
       <TopBar title="더보기" />
@@ -30,7 +35,20 @@ export default function MorePage() {
             </Link>
           </li>
         ))}
+        {authRequired && (
+          <li>
+            <button type="button" onClick={() => setAsk(true)} className="w-full text-left">
+              <Card className="p-3.5 flex items-center gap-3 hover:bg-leaf-50">
+                <span className="size-10 rounded-xl bg-leaf-50 text-muted flex items-center justify-center shrink-0"><LogOut className="size-5" aria-hidden /></span>
+                <span className="flex-1 min-w-0"><span className="font-medium block">로그아웃</span><span className="text-xs text-muted block truncate">이 기기에서 로그인 해제(데이터는 그대로)</span></span>
+              </Card>
+            </button>
+          </li>
+        )}
       </ul>
+      <ConfirmDialog open={ask} title="로그아웃할까요?" message="다시 쓰려면 비밀번호를 입력해야 합니다. 단어장과 학습 기록은 그대로 남습니다."
+        confirmLabel="로그아웃" loading={busy} onCancel={() => setAsk(false)}
+        onConfirm={async () => { setBusy(true); try { await logout(); } finally { setBusy(false); setAsk(false); } }} />
     </div>
   );
 }

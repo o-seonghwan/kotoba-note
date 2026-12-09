@@ -24,11 +24,35 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'kotoba.db').as_posix()}"
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     frontend_origin: str = "http://localhost:5173"
-    # GitHub Pages 로 연 화면의 출처(주소의 https://사용자명.github.io 부분). 비우면 Pages 화면을 허용하지 않는다.
-    pages_origin: str = "https://o-seonghwan.github.io"
+    # (선택) 다른 주소에서 연 화면을 허용할 때만 설정. 클라우드에서는 화면과 API가 같은 주소라 필요 없다.
+    pages_origin: str = ""
+
+    # ── 클라우드 배포 ──
+    # 백업 폴더. 비우면 backend/backups. 클라우드에서는 영구 디스크 경로(/data/backups)로 지정한다.
+    backup_dir: str = ""
+    # 1인용 로그인. APP_PASSWORD_HASH 를 설정하면 모든 API에 로그인이 필요하다(비우면 로그인 없음 = 내 PC 전용).
+    # 값 만들기: backend 폴더에서  .venv\Scripts\python -m app.auth
+    app_password_hash: SecretStr | None = None
+    session_secret: SecretStr | None = None
+    session_days: int = Field(default=30, ge=1, le=365)
+    # 빌드된 화면(frontend/dist)을 이 서버에서 함께 제공할지. Docker 이미지에서는 켠다.
+    serve_frontend: bool = False
+    static_dir: str = ""
 
     # 테스트에서는 시작 시 마이그레이션을 건너뛴다
     run_migrations_on_startup: bool = True
+
+    @property
+    def auth_required(self) -> bool:
+        return bool(self.app_password_hash and self.app_password_hash.get_secret_value().strip())
+
+    @property
+    def resolved_backup_dir(self) -> Path:
+        return Path(self.backup_dir) if self.backup_dir.strip() else BACKEND_DIR / "backups"
+
+    @property
+    def resolved_static_dir(self) -> Path:
+        return Path(self.static_dir) if self.static_dir.strip() else BACKEND_DIR.parent / "frontend" / "dist"
 
     @property
     def ai_enabled(self) -> bool:

@@ -19,7 +19,7 @@ from sqlalchemy import delete, inspect, update
 from sqlalchemy.engine import Engine, create_engine
 from sqlalchemy.orm import Session
 
-from app.config import BACKEND_DIR
+from app.config import get_settings
 from app.database import Base
 from app.models import (
     DailyLearning, QuizResult, QuizSession, ReviewCard, ReviewLog, ScanHistory, Song, Source, Tag, Word, Wordbook,
@@ -40,7 +40,7 @@ class BackupError(Exception):
 
 
 def backup_dir() -> Path:
-    d = BACKEND_DIR / "backups"
+    d = get_settings().resolved_backup_dir
     d.mkdir(parents=True, exist_ok=True)
     return d
 

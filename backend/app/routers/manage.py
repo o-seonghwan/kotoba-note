@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import get_db
 from app.models import Wordbook
 from app.services import backup, dashboard, mastery, stats, transfer
@@ -115,7 +116,7 @@ def list_backups(db: Session = Depends(get_db)):
         path, supported = None, False
     return {"supported": supported, "items": backup.list_backups() if supported else [],
             "db_size": path.stat().st_size if path and path.exists() else None,
-            "folder": "backend/backups"}
+            "folder": "backend/backups" if not get_settings().backup_dir.strip() else "서버 영구 디스크"}
 
 
 @router.post("/backups", status_code=201)

@@ -48,7 +48,8 @@
 | 내보내기: CSV(UTF-8 BOM, 수식 삽입 방지) · JSON(전체 정보) · Anki용 CSV, 전체 또는 단어장별 | ✅ |
 | 전체 DB 백업·내려받기·삭제, 백업/올린 파일로 복구(무결성·스키마 검사, 이전 버전 자동 업그레이드, 복구 전 자동 백업) | ✅ |
 | 학습 기록 초기화 / 단어장 초기화(별도 기능, 확인 문구 입력, 실행 전 자동 백업) | ✅ |
-| 보안: 로컬(127.0.0.1)에서만 실행, API Key는 백엔드 `.env`에만, 다른 웹사이트에서 오는 데이터 변경 요청 차단 | ✅ |
+| 클라우드(Railway) 배포: 휴대폰·PC 어디서나 접속, 1인용 비밀번호 로그인, 홈 화면 설치(PWA) | ✅ |
+| 보안: API Key는 서버 환경변수에만, 로그인 실패 제한, 다른 웹사이트에서 오는 데이터 변경 요청 차단 | ✅ |
 
 UI는 **모바일 기준**입니다. 데스크톱에서도 화면 가운데에 모바일 폭(최대 480px) 앱을 띄우고 하단 탭 메뉴를 씁니다.
 
@@ -65,8 +66,9 @@ UI는 **모바일 기준**입니다. 데스크톱에서도 화면 가운데에 �
 kotoba-note/
 ├─ backend/   app/(models, schemas, routers, services, nlp, ai, srs, lyrics), alembic/, tests/
 ├─ frontend/  src/(api, components, pages, lib)
-├─ scripts/   setup.bat, run-backend.bat, run.bat, test.bat, backup-db.bat
-├─ .github/workflows/pages.yml   화면을 GitHub Pages로 배포
+├─ scripts/   setup.bat, run.bat, test.bat, backup-db.bat, make-password.bat
+├─ Dockerfile · railway.json   클라우드(Railway) 배포 설정
+├─ .github/workflows/pages.yml   GitHub Pages → 클라우드 주소 안내 페이지
 └─ ARCHITECTURE.md · SKILL.md · review.md
 ```
 
@@ -136,30 +138,51 @@ AI가 꺼져 있어도 플래시카드·퀴즈·복습·오답 노트는 모두 
 
 ## 실행
 
-### 방법 1. GitHub Pages 화면 + 내 PC 백엔드 (기본)
+### 방법 1. 클라우드(Railway)에서 쓰기 — 휴대폰·PC 어디서나
 
-화면은 **https://o-seonghwan.github.io/kotoba-note/** 에서 열고, 단어장 DB·AI 호출은 내 PC의 백엔드가 처리합니다.
-Node.js 없이도 쓸 수 있고(설치 시에는 필요), 데이터와 Gemini Key는 PC 밖으로 나가지 않습니다.
+화면과 서버가 Railway의 한 주소(`https://….up.railway.app`)에서 함께 돌아갑니다. PC를 꺼도 됩니다.
+Railway Hobby 요금제(월 $5, 사용량 크레딧 포함)가 필요합니다. 가입·결제 등록은 직접 하세요.
+
+**① 로그인 비밀번호 만들기 (내 PC)**
 
 ```powershell
-scripts\run-backend.bat
+scripts\make-password.bat
 ```
 
-1. 백엔드 창(127.0.0.1:8000)이 뜨고 브라우저에 Pages 주소가 열립니다. 백엔드 창은 켜 두세요.
-2. 처음 열 때 Chrome·Edge가 **‘로컬 네트워크의 기기에 접근’** 권한을 물으면 **허용**을 누릅니다(내 PC의 백엔드에 연결하기 위함).
-3. Chrome 또는 Edge를 권장합니다. Safari는 https 페이지에서 http://127.0.0.1 연결을 막을 수 있습니다.
-4. 같은 PC에서만 동작합니다(휴대폰에서 Pages 주소를 열어도 PC의 백엔드에는 연결되지 않음).
+비밀번호(8자 이상)를 두 번 입력하면 `APP_PASSWORD_HASH=…`와 `SESSION_SECRET=…` 두 줄이 나옵니다. 비밀번호 원문은 어디에도 저장되지 않습니다.
 
-화면 코드(`frontend/`)를 고쳐 `main`에 push하면 GitHub Actions(`.github/workflows/pages.yml`)가 자동으로 다시 배포합니다.
-Pages 화면과 로컬 개발 화면(localhost:5173)은 주소가 달라 화면 설정(다크 모드 등)·플래시카드 이어하기가 따로 저장됩니다. 단어·학습 기록은 같은 DB를 씁니다.
+**② Railway 프로젝트 만들기 (railway.com, GitHub 계정으로 로그인)**
 
-### 방법 2. 모두 내 PC에서 (개발용)
+1. New Project → Deploy from GitHub repo → `kotoba-note` 선택. 저장소의 `Dockerfile`로 자동 빌드됩니다.
+2. 서비스 화면에서 오른쪽 클릭 또는 ‘+ New’ → **Volume** 추가, Mount path를 **`/data`** 로 지정합니다. (없으면 재배포 때 단어장이 사라집니다.)
+3. **Variables** 에 추가합니다.
+   - `APP_PASSWORD_HASH`, `SESSION_SECRET` — ①에서 나온 값
+   - `GEMINI_API_KEY` — (선택) AI 기능을 쓸 때. Key는 Railway에만 두고 저장소·화면에는 넣지 않습니다.
+4. Settings → Networking → **Generate Domain** 으로 주소를 만듭니다.
+5. 배포가 끝나면 주소로 들어가 비밀번호로 로그인합니다. 로그는 Deployments → View logs 에서 봅니다(`로그인: 필요` 확인).
+
+**③ 내 PC의 단어장 옮기기**
+
+1. 내 PC에서 `scripts\run.bat` → 더보기 → 데이터 관리 → ‘지금 백업’ → 목록에서 내려받기.
+2. 클라우드 주소 → 더보기 → 데이터 관리 → ‘내려받아 둔 백업 파일(.db)로 복구’ → 파일 선택 → `복구` 입력.
+
+**④ 휴대폰에 앱처럼 설치 (PWA)**
+
+- 아이폰(Safari): 공유 버튼 → **홈 화면에 추가**
+- 안드로이드(Chrome): 메뉴(⋮) → **홈 화면에 추가** 또는 **앱 설치**
+
+이후 `main`에 push하면 Railway가 자동으로 다시 배포합니다(데이터는 Volume에 남음).
+GitHub Pages 주소(https://o-seonghwan.github.io/kotoba-note/)는 클라우드 주소로 이동시키는 안내 페이지입니다.
+저장소 Settings → Secrets and variables → Actions → **Variables** 에 `CLOUD_URL`(Railway 주소)을 넣고 Actions에서 ‘Deploy redirect page’를 다시 실행하면 자동 이동합니다.
+
+### 방법 2. 내 PC에서만 쓰기 (개발용, 로그인 없음)
 
 ```powershell
 scripts\run.bat
 ```
 
 백엔드(http://127.0.0.1:8000)와 프론트엔드(http://localhost:5173)가 각각 새 창에서 실행되고 브라우저가 열립니다.
+`.env`에 `APP_PASSWORD_HASH`가 없으면 로그인 없이 열립니다. 내 PC 데이터(`backend\data`)와 클라우드 데이터는 서로 별개입니다.
 
 수동 실행:
 
@@ -201,10 +224,12 @@ scripts\test.bat
 
 ## 보안·개인정보
 
-- 서버는 `127.0.0.1`(내 컴퓨터)에서만 열립니다. 같은 와이파이의 다른 기기에서는 접속할 수 없습니다.
-- GitHub Pages에는 화면 파일만 올라갑니다. DB·백업·`.env`·Gemini Key는 배포되지 않습니다. Pages 화면은 브라우저 안에서 내 PC의 `127.0.0.1:8000`으로만 요청합니다.
+- **클라우드**: 모든 API에 로그인이 필요합니다(1인용 비밀번호, scrypt 해시만 저장). 세션은 HttpOnly·Secure 쿠키로 30일 유지되고, 비밀번호를 15분에 5번(전체 20번) 틀리면 잠시 잠깁니다.
+  단어장 DB와 백업은 Railway Volume(`/data`)에 저장되므로, 내 단어·학습 기록이 Railway 서버에 보관된다는 점을 알고 쓰세요. Gemini Key·비밀번호 해시는 Railway Variables에만 둡니다.
+- **내 PC 모드**: 서버는 `127.0.0.1`(내 컴퓨터)에서만 열립니다. 같은 와이파이의 다른 기기에서는 접속할 수 없습니다.
+- Docker 이미지에는 `.env`·DB·백업이 들어가지 않습니다(`.dockerignore`).
 - Gemini API Key는 `backend\.env`에만 저장하고 브라우저·로그·DB에 남기지 않습니다. `.env`·`backend\data`·`backend\backups`는 Git에 올라가지 않습니다(`.gitignore`).
-- 다른 웹사이트가 열린 상태에서 그 사이트가 몰래 로컬 서버로 단어 삭제·복구·가져오기 요청을 보내지 못하도록, 허용된 화면 주소(`http://localhost:5173`, `http://127.0.0.1:5173`, `.env`의 `FRONTEND_ORIGIN`·`PAGES_ORIGIN`)가 아닌 곳에서 온 변경 요청은 거절합니다(403).
+- 다른 웹사이트가 열린 상태에서 그 사이트가 몰래 로컬 서버로 단어 삭제·복구·가져오기 요청을 보내지 못하도록, 허용된 화면 주소(같은 주소, `http://localhost:5173`, `http://127.0.0.1:5173`, `.env`의 `FRONTEND_ORIGIN`)가 아닌 곳에서 온 변경 요청은 거절합니다(403).
 - AI로 보내는 데이터: 사진 스캔 이미지(EXIF 제거 사본), 가사 사진, 가사 분석 시 단어 목록(선택), 독해·비교·검토용 단어. 보내기 전에 화면에서 안내합니다.
 - 내보낸 CSV는 엑셀 수식 실행을 막기 위해 `=`·`+`·`-`·`@`로 시작하는 칸 앞에 `'`를 붙입니다.
 
@@ -233,8 +258,11 @@ scripts\test.bat
 | 듣기 퀴즈에서 "일본어 음성이 설치되어 있지 않습니다" | Windows 설정 → 시간 및 언어 → 음성 → 일본어 음성 추가 후 브라우저 재시작. 그동안은 '글자로 보기'로 풀 수 있음 |
 | 플래시카드 이어하기가 안 보임 | 진행 상태는 그 브라우저에만 저장됩니다. 다른 브라우저·시크릿 창에서는 새로 시작하세요 |
 | TXT 가사 글자가 깨짐 | 파일을 UTF-8로 다시 저장해 올리기 (UTF-8·Shift_JIS·EUC-JP·UTF-16 자동 판별) |
-| Pages 화면에서 “내 PC의 백엔드에 연결할 수 없습니다” | `scripts\run-backend.bat`로 백엔드를 켰는지 확인. 주소창 왼쪽 사이트 설정에서 ‘로컬 네트워크 접근’을 허용으로 바꾼 뒤 새로고침 |
-| Pages 주소가 404 | 저장소 Settings → Pages의 Source가 ‘GitHub Actions’인지, Actions 탭의 배포가 성공했는지 확인 |
+| 클라우드 주소에서 “비밀번호가 맞지 않습니다” | `make-password.bat`로 새로 만들어 Railway의 `APP_PASSWORD_HASH`를 바꾸면 재배포 후 새 비밀번호로 로그인 |
+| “여러 번 틀려 잠시 잠겼습니다” | 15분 기다리거나 Railway에서 서비스를 재시작 |
+| 클라우드 배포 후 단어장이 비어 있음 | Volume이 `/data`에 연결됐는지 확인. 처음이라면 ③처럼 백업 파일로 복구 |
+| 클라우드에서 계속 로그인 화면으로 돌아감 | `SESSION_SECRET`가 설정됐는지 확인(없으면 재시작할 때마다 로그아웃) |
+| Railway 배포 실패(Healthcheck) | Deployments → View logs 에서 오류 확인. 메모리 부족이면 서비스 메모리 한도를 올리기 |
 | “허용되지 않은 출처에서 온 요청이라 거절했습니다” | 앱을 `http://localhost:5173`로 열었는지 확인. 다른 주소·포트로 쓰려면 `backend\.env`의 `FRONTEND_ORIGIN`을 그 주소로 바꾸고 백엔드 재시작 |
 | 홈·통계 숫자가 0으로 보임 | 학습한 날의 기록만 집계합니다. 플래시카드·퀴즈를 한 번 하면 채워집니다 |
 | 복구 후 화면이 이전 데이터로 보임 | 브라우저를 새로고침하세요 |
