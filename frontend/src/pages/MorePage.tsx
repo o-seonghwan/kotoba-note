@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { BarChart3, BookOpenText, ChevronRight, Database, GitCompareArrows, ListX, LogOut, Music, Settings } from "lucide-react";
+import { BarChart3, BookOpenText, ChevronRight, CircleUserRound, Database, GitCompareArrows, ListX, LogOut, Music, Settings, Users } from "lucide-react";
 import { TopBar } from "../components/AppShell";
 import { Card, ConfirmDialog } from "../components/ui";
 import { useAuth } from "../lib/auth";
@@ -17,14 +17,20 @@ const ITEMS = [
 
 /** 더보기 — 하단 탭에 없는 화면 모음 */
 export default function MorePage() {
-  const { authRequired, logout } = useAuth();
+  const { authRequired, logout, user, isAdmin, mode } = useAuth();
+  const items = [
+    ...(authRequired ? [{ to: "/account", Icon: CircleUserRound, title: "내 계정",
+      desc: `${user?.name || user?.email || "계정"} · AI Key ${user?.has_gemini_key ? "등록됨" : user?.uses_server_key ? "서버 Key 사용" : "미등록"}` }] : []),
+    ...(isAdmin && mode === "google" ? [{ to: "/admin", Icon: Users, title: "회원 관리", desc: "초대 코드 만들기·사용자 목록(관리자)" }] : []),
+    ...ITEMS,
+  ];
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
     <div>
       <TopBar title="더보기" />
       <ul className="p-4 space-y-2">
-        {ITEMS.map(({ to, Icon, title, desc }) => (
+        {items.map(({ to, Icon, title, desc }) => (
           <li key={to}>
             <Link to={to}>
               <Card className="p-3.5 flex items-center gap-3 hover:bg-leaf-50">
@@ -46,7 +52,7 @@ export default function MorePage() {
           </li>
         )}
       </ul>
-      <ConfirmDialog open={ask} title="로그아웃할까요?" message="다시 쓰려면 비밀번호를 입력해야 합니다. 단어장과 학습 기록은 그대로 남습니다."
+      <ConfirmDialog open={ask} title="로그아웃할까요?" message={`다시 쓰려면 ${mode === "google" ? "구글 계정으로 다시 로그인" : "비밀번호를 입력"}해야 합니다. 단어장과 학습 기록은 그대로 남습니다.`}
         confirmLabel="로그아웃" loading={busy} onCancel={() => setAsk(false)}
         onConfirm={async () => { setBusy(true); try { await logout(); } finally { setBusy(false); setAsk(false); } }} />
     </div>

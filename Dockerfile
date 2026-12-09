@@ -22,7 +22,8 @@ COPY --from=web /web/dist /app/static
 ENV SERVE_FRONTEND=true \
     STATIC_DIR=/app/static \
     DATABASE_URL=sqlite:////data/kotoba.db \
-    BACKUP_DIR=/data/backups
+    BACKUP_DIR=/data/backups \
+    REQUIRE_LOGIN=true
 
 EXPOSE 8000
 # Railway 가 PORT 를 넣어 준다. 프록시 뒤라 원래 주소·https 여부를 X-Forwarded-* 헤더로 받는다.

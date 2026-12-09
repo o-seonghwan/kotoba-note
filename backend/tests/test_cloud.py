@@ -30,21 +30,24 @@ def test_hash_and_verify():
 
 def test_token_sign_and_expiry(monkeypatch):
     monkeypatch.setattr(get_settings(), "session_secret", SecretStr("s" * 64))
-    t = auth.make_token(now=1000)
-    assert auth.check_token(t, now=1001)
-    assert not auth.check_token(t, now=1000 + 31 * 86400)  # 기본 30일 후 만료
-    v, exp, nonce, sig = t.split(".")
-    assert not auth.check_token(f"{v}.{int(exp) + 999999}.{nonce}.{sig}", now=1001)  # 만료일 조작
-    assert not auth.check_token("abc", now=1001)
+    t = auth.make_token(7, 3, now=1000)
+    assert auth.parse_token(t, now=1001) == (7, 3)
+    assert auth.parse_token(t, now=1000 + 31 * 86400) is None  # 기본 30일 후 만료
+    v, uid, sv, exp, nonce, sig = t.split(".")
+    assert auth.parse_token(f"{v}.{uid}.{sv}.{int(exp) + 999999}.{nonce}.{sig}", now=1001) is None  # 만료일 조작
+    assert auth.parse_token(f"{v}.1.{sv}.{exp}.{nonce}.{sig}", now=1001) is None  # 다른 사용자로 조작
+    assert auth.parse_token("abc", now=1001) is None
 
 
 def test_no_login_mode_by_default(client):
-    assert client.get("/api/auth/status").json() == {"auth_required": False, "authenticated": True}
+    st = client.get("/api/auth/status").json()
+    assert st["auth_mode"] == "none" and st["authenticated"] is True and st["user"]["is_admin"] is True
     assert client.get("/api/words").status_code == 200
 
 
 def test_login_required_when_hash_set(client, login_on):
-    assert client.get("/api/auth/status").json() == {"auth_required": True, "authenticated": False}
+    st = client.get("/api/auth/status").json()
+    assert st["auth_mode"] == "password" and st["authenticated"] is False and st["user"] is None
     r = client.get("/api/words")
     assert r.status_code == 401 and r.json()["detail"] == "로그인이 필요합니다."
     assert client.post("/api/words", json={"surface": "猫", "hiragana": "ねこ"}).status_code == 401

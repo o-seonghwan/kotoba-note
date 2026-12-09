@@ -9,3 +9,4 @@ from app.models.words import (  # noqa: F401
     ORIGINS, STATUSES, Tag, Word, WordConjugation, WordExample, WordMeaning, WordReading,
     WordRelation, WordTag,
 )
+from app.models.users import Invite, User  # noqa: F401

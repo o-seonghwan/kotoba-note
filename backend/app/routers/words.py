@@ -147,7 +147,11 @@ def merge_word(word_id: int, body: MergeBody, db: Session = Depends(get_db)):
 
 @router.post("/bulk")
 def bulk_action(body: BulkAction, db: Session = Depends(get_db)):
-    ids = list(dict.fromkeys(body.word_ids))
+    from app.models import Word
+    requested = list(dict.fromkeys(body.word_ids))
+    # 내 단어만 남긴다(다른 사용자의 단어 id 는 조회 범위 밖이라 걸러진다)
+    own = set(db.scalars(select(Word.id).where(Word.id.in_(requested))))
+    ids = [i for i in requested if i in own]
     affected = 0
     if body.action == "delete":
         affected = svc.delete_words(db, ids)

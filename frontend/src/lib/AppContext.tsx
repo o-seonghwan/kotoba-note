@@ -18,6 +18,8 @@ interface Ctx {
   updateSettings: (changes: Partial<AppSettings>) => Promise<void>;
   options: MetaOptions | null;
   aiEnabled: boolean | null;
+  /** 내 Gemini Key 를 바꾼 뒤 AI 사용 가능 여부를 다시 확인 */
+  refreshAi: () => void;
   toast: (message: string, kind?: ToastKind) => void;
   toasts: Toast[];
 }
@@ -46,8 +48,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     api.settings().then(setSettings).catch(() => toast("설정을 불러오지 못해 기본값을 사용합니다.", "error"));
     api.options().then(setOptions).catch(() => undefined);
-    api.health().then((h) => setAiEnabled(h.ai_enabled)).catch(() => setAiEnabled(false));
   }, [toast]);
+  const refreshAi = useCallback(() => {
+    api.health().then((h) => setAiEnabled(h.ai_enabled)).catch(() => setAiEnabled(false));
+  }, []);
+  useEffect(refreshAi, [refreshAi]);
 
   // 화면 설정 적용 + 오프라인 대비 로컬 사본 저장
   useEffect(() => {
@@ -70,8 +75,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [settings, toast]);
 
-  const value = useMemo(() => ({ settings, updateSettings, options, aiEnabled, toast, toasts }),
-    [settings, updateSettings, options, aiEnabled, toast, toasts]);
+  const value = useMemo(() => ({ settings, updateSettings, options, aiEnabled, refreshAi, toast, toasts }),
+    [settings, updateSettings, options, aiEnabled, refreshAi, toast, toasts]);
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
 

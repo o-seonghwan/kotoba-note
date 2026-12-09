@@ -5,14 +5,15 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, func,
+    UniqueConstraint, JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.tenancy import Owned
 
 
-class ReviewCard(Base):
+class ReviewCard(Owned, Base):
     """FSRS 학습 상태. 단어당 하나."""
 
     __tablename__ = "review_cards"
@@ -32,7 +33,7 @@ class ReviewCard(Base):
     word: Mapped["Word"] = relationship(back_populates="review_card")  # noqa: F821
 
 
-class ReviewLog(Base):
+class ReviewLog(Owned, Base):
     __tablename__ = "review_logs"
     __table_args__ = (Index("ix_review_logs_reviewed_at", "reviewed_at"),)
 
@@ -46,7 +47,7 @@ class ReviewLog(Base):
     due_after: Mapped[datetime | None] = mapped_column(DateTime)
 
 
-class QuizSession(Base):
+class QuizSession(Owned, Base):
     __tablename__ = "quiz_sessions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -62,7 +63,7 @@ class QuizSession(Base):
     results: Mapped[list[QuizResult]] = relationship(back_populates="session", cascade="all, delete-orphan")
 
 
-class QuizResult(Base):
+class QuizResult(Owned, Base):
     __tablename__ = "quiz_results"
     __table_args__ = (Index("ix_quiz_results_word_correct", "word_id", "is_correct"),)
 
@@ -81,7 +82,7 @@ class QuizResult(Base):
     session: Mapped[QuizSession | None] = relationship(back_populates="results")
 
 
-class ReadingPassage(Base):
+class ReadingPassage(Owned, Base):
     __tablename__ = "reading_passages"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -97,13 +98,14 @@ class ReadingPassage(Base):
     last_read_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
-class DailyLearning(Base):
+class DailyLearning(Owned, Base):
     """실제 학습한 날에만 행이 생긴다. 학습하지 않은 날 기록을 임의 생성하지 않는다."""
 
     __tablename__ = "daily_learning"
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_daily_user_date"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    date: Mapped[date] = mapped_column(Date, unique=True)
+    date: Mapped[date] = mapped_column(Date)
     new_words: Mapped[int] = mapped_column(Integer, default=0)  # 처음 학습한 단어
     reviewed_words: Mapped[int] = mapped_column(Integer, default=0)
     added_words: Mapped[int] = mapped_column(Integer, default=0)  # 단어장에 등록한 단어
@@ -115,20 +117,22 @@ class DailyLearning(Base):
     mastered_total: Mapped[int | None] = mapped_column(Integer)
 
 
-class Setting(Base):
+class Setting(Owned, Base):
     __tablename__ = "settings"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_settings_user_key"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    key: Mapped[str] = mapped_column(String(100), unique=True)
+    key: Mapped[str] = mapped_column(String(100))
     value: Mapped[dict | list | str | int | float | bool | None] = mapped_column(JSON)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
-class AICache(Base):
+class AICache(Owned, Base):
     __tablename__ = "ai_cache"
+    __table_args__ = (UniqueConstraint("user_id", "cache_key", name="uq_ai_cache_user_key"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    cache_key: Mapped[str] = mapped_column(String(64), unique=True)  # sha256(task+model+input)
+    cache_key: Mapped[str] = mapped_column(String(64))  # sha256(task+model+input)
     task: Mapped[str] = mapped_column(String(50), index=True)
     model: Mapped[str] = mapped_column(String(100))
     response: Mapped[dict | list] = mapped_column(JSON)

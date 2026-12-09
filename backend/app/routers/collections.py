@@ -19,16 +19,6 @@ router = APIRouter(prefix="/api", tags=["collections"])
 
 
 # ───── 메타 ─────
-@router.get("/health")
-def health():
-    from app.ai.service import ai_available
-    from app.nlp import morph
-    s = get_settings()
-    enabled = ai_available()
-    return {"status": "ok", "ai_enabled": enabled, "ai_model": s.gemini_model if enabled else None,
-            "morph_available": morph.available(), "max_upload_mb": s.max_upload_mb}
-
-
 @router.get("/meta/options")
 def options():
     return {

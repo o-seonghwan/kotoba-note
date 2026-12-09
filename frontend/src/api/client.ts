@@ -11,11 +11,31 @@ import type {
 export class ApiError extends Error {
   status: number;
   data: unknown;
-  constructor(status: number, message: string, data?: unknown) {
+  /** 서버가 알려 준 오류 종류(예: invite_required) */
+  code?: string;
+  constructor(status: number, message: string, data?: unknown, code?: string) {
     super(message);
     this.status = status;
     this.data = data;
+    this.code = code;
   }
+}
+
+export interface AccountInfo {
+  id: number; name: string | null; email: string | null; is_admin: boolean;
+  has_gemini_key: boolean; gemini_key_hint: string | null; ai_available: boolean; uses_server_key: boolean;
+}
+export interface AuthStatus {
+  auth_mode: "google" | "password" | "none"; auth_required: boolean; authenticated: boolean;
+  google_client_id: string | null; user: AccountInfo | null;
+}
+export interface AdminUser {
+  id: number; name: string | null; email: string | null; is_admin: boolean; is_active: boolean;
+  created_at: string; last_login_at: string | null; word_count: number; has_gemini_key: boolean;
+}
+export interface InviteItem {
+  id: number; hint: string; note: string | null; max_uses: number; used_count: number;
+  expires_at: string | null; created_at: string; state: "active" | "used_up" | "expired" | "revoked"; code?: string;
 }
 
 /**
@@ -51,7 +71,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (typeof detail === "string") message = detail;
     else if (detail && typeof detail === "object" && "message" in detail) message = String((detail as { message: string }).message);
     if (res.status === 502 || res.status === 504) message = "서버가 응답하지 않습니다. 백엔드가 실행 중인지 확인해 주세요.";
-    throw new ApiError(res.status, message, detail);
+    throw new ApiError(res.status, message, detail, (data as { code?: string })?.code);
   }
   return data as T;
 }
@@ -76,7 +96,20 @@ export interface WordQuery {
 }
 
 export const api = {
-  authStatus: () => request<{ auth_required: boolean; authenticated: boolean }>("/api/auth/status"),
+  authStatus: () => request<AuthStatus>("/api/auth/status"),
+  googleLogin: (credential: string, invite_code?: string) =>
+    request<{ ok: boolean; user: AccountInfo }>("/api/auth/google", { method: "POST", body: json({ credential, invite_code: invite_code || null }) }),
+  account: () => request<AccountInfo>("/api/account"),
+  setGeminiKey: (api_key: string) => request<AccountInfo>("/api/account/gemini-key", { method: "PUT", body: json({ api_key }) }),
+  deleteGeminiKey: () => request<AccountInfo>("/api/account/gemini-key", { method: "DELETE" }),
+  logoutAll: () => request<{ ok: boolean }>("/api/account/logout-all", { method: "POST" }),
+  deleteAccount: (confirm: string) => request<{ ok: boolean }>("/api/account/delete", { method: "POST", body: json({ confirm }) }),
+  adminUsers: () => request<{ items: AdminUser[] }>("/api/admin/users"),
+  adminSetActive: (id: number, is_active: boolean) => request<{ ok: boolean }>(`/api/admin/users/${id}`, { method: "PATCH", body: json({ is_active }) }),
+  adminDeleteUser: (id: number, confirm: string) => request<{ ok: boolean }>(`/api/admin/users/${id}/delete`, { method: "POST", body: json({ confirm }) }),
+  invites: () => request<{ items: InviteItem[] }>("/api/admin/invites"),
+  createInvite: (body: { note?: string; max_uses: number; days: number | null }) => request<InviteItem>("/api/admin/invites", { method: "POST", body: json(body) }),
+  revokeInvite: (id: number) => request<void>(`/api/admin/invites/${id}`, { method: "DELETE" }),
   login: (password: string) => request<{ ok: boolean }>("/api/auth/login", { method: "POST", body: json({ password }) }),
   logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   health: () => request<{ status: string; ai_enabled: boolean; ai_model: string | null; morph_available: boolean; max_upload_mb: number }>("/api/health"),

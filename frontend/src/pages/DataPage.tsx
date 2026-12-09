@@ -5,6 +5,7 @@ import type { BackupItem, ImportPreview, ImportResult, ImportStatus, Wordbook } 
 import { TopBar } from "../components/AppShell";
 import { Button, Card, Chip, ConfirmDialog, ErrorBox, Field, IconButton, inputCls } from "../components/ui";
 import { useApp } from "../lib/AppContext";
+import { useAuth } from "../lib/auth";
 
 const STATUS_TEXT: Record<ImportStatus, [string, string]> = {
   new: ["새 단어", "text-leaf-600"], duplicate: ["이미 있음", "text-sun"], in_file: ["파일 안 중복", "text-sky"], invalid: ["오류", "text-berry"],
@@ -20,6 +21,8 @@ const reloadSoon = () => setTimeout(() => window.location.reload(), 1200);
 /** 데이터 관리 — 내보내기·가져오기·전체 백업/복구·초기화. 삭제·복구·초기화는 확인 문구를 입력해야 진행된다. */
 export default function DataPage() {
   const { toast } = useApp();
+  const { isAdmin, mode } = useAuth();
+  const multi = mode === "google";
   const [wordbooks, setWordbooks] = useState<Wordbook[]>([]);
   useEffect(() => { api.wordbooks().then(setWordbooks).catch(() => undefined); }, []);
 
@@ -29,8 +32,8 @@ export default function DataPage() {
       <div className="p-4 space-y-4">
         <ExportCard wordbooks={wordbooks} />
         <ImportCard wordbooks={wordbooks} onDone={() => api.wordbooks().then(setWordbooks).catch(() => undefined)} toast={toast} />
-        <BackupCard toast={toast} />
-        <ResetCard toast={toast} />
+        {isAdmin && <BackupCard toast={toast} multi={multi} />}
+        <ResetCard toast={toast} showBackupName={isAdmin} multi={multi} />
       </div>
     </div>
   );
@@ -40,6 +43,7 @@ type ToastFn = ReturnType<typeof useApp>["toast"];
 
 function ExportCard({ wordbooks }: { wordbooks: Wordbook[] }) {
   const [wb, setWb] = useState<number | null>(null);
+  const { isAdmin } = useAuth();
   const items = [
     ["csv", "CSV", "엑셀·구글 시트에서 열기 (UTF-8)"],
     ["json", "JSON", "모든 정보(예문·관련어·출처) 포함, 다시 가져오기용"],
@@ -62,7 +66,7 @@ function ExportCard({ wordbooks }: { wordbooks: Wordbook[] }) {
           </a>
         ))}
       </div>
-      <p className="text-[11px] text-muted">단어 정보만 내보냅니다. 복습 일정·퀴즈 기록까지 옮기려면 아래 ‘전체 백업’을 쓰세요.</p>
+      <p className="text-[11px] text-muted">단어 정보만 내보냅니다. {isAdmin ? "복습 일정·퀴즈 기록까지 옮기려면 아래 ‘전체 백업’을 쓰세요." : "복습 일정·퀴즈 기록은 포함되지 않습니다."}</p>
     </Card>
   );
 }
@@ -180,7 +184,7 @@ function ImportCard({ wordbooks, onDone, toast }: { wordbooks: Wordbook[]; onDon
   );
 }
 
-function BackupCard({ toast }: { toast: ToastFn }) {
+function BackupCard({ toast, multi }: { toast: ToastFn; multi: boolean }) {
   const [data, setData] = useState<{ supported: boolean; items: BackupItem[]; db_size: number | null; folder: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -224,7 +228,7 @@ function BackupCard({ toast }: { toast: ToastFn }) {
 
   return (
     <Card className="p-4 space-y-3">
-      <h2 className="font-bold flex items-center gap-1.5"><Database className="size-4 text-leaf-600" aria-hidden />전체 백업·복구</h2>
+      <h2 className="font-bold flex items-center gap-1.5"><Database className="size-4 text-leaf-600" aria-hidden />전체 백업·복구{multi && <span className="text-xs font-normal text-muted">(관리자 전용 · 모든 사용자 데이터)</span>}</h2>
       {err ? <ErrorBox message={err} onRetry={load} /> : !data ? <p className="text-sm text-muted">불러오는 중…</p> : !data.supported ? (
         <p className="text-sm text-muted">현재 데이터베이스는 SQLite가 아니어서 화면에서 백업할 수 없습니다. DB 도구로 백업해 주세요.</p>
       ) : (
@@ -264,7 +268,8 @@ function BackupCard({ toast }: { toast: ToastFn }) {
   );
 }
 
-function ResetCard({ toast }: { toast: ToastFn }) {
+function ResetCard({ toast, showBackupName, multi }: { toast: ToastFn; showBackupName: boolean; multi: boolean }) {
+  const kept = (name: string) => (showBackupName ? ` 초기화 전 데이터는 ${name}에 보관했습니다.` : "");
   const [which, setWhich] = useState<null | "words" | "learning">(null);
   const [busy, setBusy] = useState(false);
   const run = async (phrase: string) => {
@@ -272,10 +277,10 @@ function ResetCard({ toast }: { toast: ToastFn }) {
     try {
       if (which === "words") {
         const r = await api.resetWords(phrase);
-        toast(`단어 ${r.deleted_words}개를 지웠습니다. 초기화 전 데이터는 ${r.pre_reset_backup}에 보관했습니다.`);
+        toast(`단어 ${r.deleted_words}개를 지웠습니다.${kept(r.pre_reset_backup)}`);
       } else {
         const r = await api.resetLearning(phrase);
-        toast(`학습 기록을 지웠습니다(학습했던 단어 ${r.reset_words}개). 초기화 전 데이터는 ${r.pre_reset_backup}에 보관했습니다.`);
+        toast(`학습 기록을 지웠습니다(학습했던 단어 ${r.reset_words}개).${kept(r.pre_reset_backup)}`);
       }
       setWhich(null); reloadSoon();
     } catch (e) { toast(e instanceof ApiError ? e.message : "초기화하지 못했습니다.", "error"); } finally { setBusy(false); }
@@ -283,7 +288,7 @@ function ResetCard({ toast }: { toast: ToastFn }) {
   return (
     <Card className="p-4 space-y-3 border-berry/30">
       <h2 className="font-bold flex items-center gap-1.5 text-berry"><AlertTriangle className="size-4" aria-hidden />초기화</h2>
-      <p className="text-xs text-muted">두 기능은 서로 다릅니다. 실행 전에 현재 데이터를 자동으로 백업하므로 위 목록에서 되돌릴 수 있습니다.</p>
+      <p className="text-xs text-muted">두 기능은 서로 다릅니다. {multi ? "내 데이터만 지우며 다른 사용자에게는 영향이 없습니다. 실행 전에 서버가 자동으로 백업합니다(되돌리려면 관리자에게 문의)." : "실행 전에 현재 데이터를 자동으로 백업하므로 위 목록에서 되돌릴 수 있습니다."}</p>
       <div className="rounded-xl border border-line p-3 space-y-2">
         <p className="font-medium text-sm">학습 기록 초기화</p>
         <p className="text-xs text-muted">복습 일정·플래시카드/퀴즈/시험 기록·날짜별 학습량·숙련도를 지웁니다. <b>단어·단어장·태그는 그대로</b> 남습니다.</p>
@@ -302,7 +307,7 @@ function ResetCard({ toast }: { toast: ToastFn }) {
 }
 
 /** 확인 문구를 그대로 입력해야 실행되는 위험 작업 확인 창 */
-function TypedConfirm({ open, title, message, phrase, busy, onConfirm, onCancel }: {
+export function TypedConfirm({ open, title, message, phrase, busy, onConfirm, onCancel }: {
   open: boolean; title: string; message: React.ReactNode; phrase: string; busy: boolean; onConfirm: (p: string) => void; onCancel: () => void;
 }) {
   const [text, setText] = useState("");

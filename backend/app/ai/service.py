@@ -12,6 +12,7 @@ import re
 import threading
 import time
 from collections import deque
+from contextvars import ContextVar
 from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -23,6 +24,7 @@ from app.ai import errors
 from app.ai.provider import AIProvider, GeminiProvider, ImageInput
 from app.config import get_settings
 from app.models import AICache
+from app.tenancy import current_user_id
 
 log = logging.getLogger("kotoba.ai")
 T = TypeVar("T", bound=BaseModel)
@@ -37,37 +39,59 @@ def set_provider_override(provider: AIProvider | None) -> None:
     _provider_override = provider
 
 
+_UNSET = object()
+# 이번 요청에서 쓸 Gemini Key. 로그인 사용자 확인(accounts.require_user)에서 정한다:
+# 사용자 본인 Key, 없으면 관리자만 서버 Key, 그 외 None(=AI 사용 불가). 요청 밖(스크립트)에서는 서버 Key.
+current_ai_key: ContextVar = ContextVar("current_ai_key", default=_UNSET)
+
+
+def _resolved_key() -> str | None:
+    k = current_ai_key.get()
+    if k is _UNSET:
+        s = get_settings()
+        return s.gemini_api_key.get_secret_value().strip() if s.ai_enabled else None
+    return k or None
+
+
 def get_provider() -> AIProvider:
     if _provider_override is not None:
         return _provider_override
-    s = get_settings()
-    if not s.ai_enabled:
+    api_key = _resolved_key()
+    if not api_key:
+        if get_settings().auth_mode == "none":
+            raise errors.AIUnavailable("AI 기능이 꺼져 있습니다. backend/.env 파일에 GEMINI_API_KEY 를 설정한 뒤 서버를 다시 "
+                                       "시작해 주세요. 단어장·학습 기능은 AI 없이도 사용할 수 있습니다.")
         raise errors.AIUnavailable()
-    key = (s.gemini_model, hashlib.sha256(s.gemini_api_key.get_secret_value().encode()).hexdigest())
+    model = get_settings().gemini_model
+    key = (model, hashlib.sha256(api_key.encode()).hexdigest())
     if key not in _provider_cache:
-        _provider_cache[key] = GeminiProvider(s.gemini_api_key.get_secret_value(), s.gemini_model)
+        if len(_provider_cache) > 200:  # 사용자가 많아져도 메모리가 계속 늘지 않게
+            _provider_cache.clear()
+        _provider_cache[key] = GeminiProvider(api_key, model)
     return _provider_cache[key]
 
 
 def ai_available() -> bool:
-    return _provider_override is not None or get_settings().ai_enabled
+    return _provider_override is not None or _resolved_key() is not None
 
 
 class RateLimiter:
-    """분당 호출 수 제한 (프로세스 내). 한도를 넘으면 AIRateLimited."""
+    """분당 호출 수 제한 (프로세스 내, 사용자별). 한도를 넘으면 AIRateLimited."""
 
     def __init__(self) -> None:
-        self._calls: deque[float] = deque()
+        self._calls: dict[int | None, deque[float]] = {}
         self._lock = threading.Lock()
 
     def acquire(self, per_minute: int) -> None:
         now = time.monotonic()
+        who = current_user_id.get()
         with self._lock:
-            while self._calls and now - self._calls[0] > 60:
-                self._calls.popleft()
-            if len(self._calls) >= per_minute:
+            calls = self._calls.setdefault(who, deque())
+            while calls and now - calls[0] > 60:
+                calls.popleft()
+            if len(calls) >= per_minute:
                 raise errors.AIRateLimited("요청이 너무 많습니다. 잠시 후 다시 시도해 주세요. (앱의 분당 AI 호출 한도)")
-            self._calls.append(now)
+            calls.append(now)
 
     def reset(self) -> None:
         with self._lock:

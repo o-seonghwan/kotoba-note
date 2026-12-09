@@ -8,13 +8,15 @@ from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, Unique
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.tenancy import Owned
 
 
-class Wordbook(Base):
+class Wordbook(Owned, Base):
     __tablename__ = "wordbooks"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_wordbooks_user_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str | None] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String(20), default="custom")  # custom / song
     song_id: Mapped[int | None] = mapped_column(ForeignKey("songs.id", ondelete="CASCADE"), unique=True)
@@ -22,7 +24,7 @@ class Wordbook(Base):
     words: Mapped[list["Word"]] = relationship(secondary="wordbook_words")  # noqa: F821
 
 
-class WordbookWord(Base):
+class WordbookWord(Owned, Base):
     __tablename__ = "wordbook_words"
 
     wordbook_id: Mapped[int] = mapped_column(ForeignKey("wordbooks.id", ondelete="CASCADE"), primary_key=True)
@@ -30,7 +32,7 @@ class WordbookWord(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-class Source(Base):
+class Source(Owned, Base):
     """단어 출처. kind: manual / image / song / import / reading"""
 
     __tablename__ = "sources"
@@ -43,7 +45,7 @@ class Source(Base):
     words: Mapped[list["Word"]] = relationship(secondary="word_sources", back_populates="sources")  # noqa: F821
 
 
-class WordSource(Base):
+class WordSource(Owned, Base):
     __tablename__ = "word_sources"
 
     word_id: Mapped[int] = mapped_column(ForeignKey("words.id", ondelete="CASCADE"), primary_key=True)
@@ -52,11 +54,12 @@ class WordSource(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-class Song(Base):
+class Song(Owned, Base):
     __tablename__ = "songs"
+    __table_args__ = (UniqueConstraint("user_id", "external_id", name="uq_songs_user_external"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    external_id: Mapped[str | None] = mapped_column(String(100), unique=True)  # 검색 서비스의 트랙 ID
+    external_id: Mapped[str | None] = mapped_column(String(100))  # 검색 서비스의 트랙 ID
     title: Mapped[str] = mapped_column(String(300))
     artist: Mapped[str] = mapped_column(String(300), default="")
     album: Mapped[str | None] = mapped_column(String(300))
@@ -70,7 +73,7 @@ class Song(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
-class SongWord(Base):
+class SongWord(Owned, Base):
     __tablename__ = "song_words"
 
     song_id: Mapped[int] = mapped_column(ForeignKey("songs.id", ondelete="CASCADE"), primary_key=True)
@@ -81,11 +84,11 @@ class SongWord(Base):
     importance: Mapped[int] = mapped_column(Integer, default=0)
 
 
-class ScanHistory(Base):
+class ScanHistory(Owned, Base):
     """이미지 스캔 기록 — 원본 이미지는 기본적으로 저장하지 않고 메타 정보만 남긴다."""
 
     __tablename__ = "scan_history"
-    __table_args__ = (UniqueConstraint("image_hash", "model", name="uq_scan_image_model"),)
+    __table_args__ = (UniqueConstraint("user_id", "image_hash", "model", name="uq_scan_image_model"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     file_name: Mapped[str] = mapped_column(String(300))

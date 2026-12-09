@@ -11,6 +11,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.tenancy import Owned
 
 # 값의 출처 구분 — 원본(이미지·가사)에서 추출한 정보와 AI 생성 정보를 구분하기 위해 사용
 ORIGINS = ("user", "image", "lyrics", "ai", "import", "rule")
@@ -19,11 +20,11 @@ ORIGINS = ("user", "image", "lyrics", "ai", "import", "rule")
 STATUSES = ("unlearned", "started", "learning", "review_needed", "mastered")
 
 
-class Word(Base):
+class Word(Owned, Base):
     __tablename__ = "words"
     __table_args__ = (
         # 같은 기본형·읽기·품사라도 '별도 단어로 저장'을 고르면 sense_group 을 늘려 따로 보관한다
-        UniqueConstraint("lemma_norm", "reading_norm", "pos", "sense_group", name="uq_words_identity"),
+        UniqueConstraint("user_id", "lemma_norm", "reading_norm", "pos", "sense_group", name="uq_words_identity"),
         Index("ix_words_lemma_norm", "lemma_norm"),
         Index("ix_words_reading_norm", "reading_norm"),
         Index("ix_words_status", "status"),
@@ -80,7 +81,7 @@ class Word(Base):
     review_card: Mapped["ReviewCard | None"] = relationship(back_populates="word", cascade="all, delete-orphan", uselist=False)  # noqa: F821
 
 
-class WordReading(Base):
+class WordReading(Owned, Base):
     __tablename__ = "word_readings"
     __table_args__ = (UniqueConstraint("word_id", "reading", name="uq_word_reading"),)
 
@@ -92,7 +93,7 @@ class WordReading(Base):
     word: Mapped[Word] = relationship(back_populates="readings")
 
 
-class WordMeaning(Base):
+class WordMeaning(Owned, Base):
     __tablename__ = "word_meanings"
     __table_args__ = (UniqueConstraint("word_id", "meaning", name="uq_word_meaning"),)
 
@@ -105,7 +106,7 @@ class WordMeaning(Base):
     word: Mapped[Word] = relationship(back_populates="meanings")
 
 
-class WordExample(Base):
+class WordExample(Owned, Base):
     __tablename__ = "word_examples"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -117,7 +118,7 @@ class WordExample(Base):
     word: Mapped[Word] = relationship(back_populates="examples")
 
 
-class WordConjugation(Base):
+class WordConjugation(Owned, Base):
     __tablename__ = "word_conjugations"
     __table_args__ = (UniqueConstraint("word_id", "form_type", name="uq_word_conj"),)
 
@@ -130,7 +131,7 @@ class WordConjugation(Base):
     word: Mapped[Word] = relationship(back_populates="conjugations")
 
 
-class WordRelation(Base):
+class WordRelation(Owned, Base):
     __tablename__ = "word_relations"
     __table_args__ = (UniqueConstraint("word_id", "relation_type", "target_text", name="uq_word_relation"),)
 
@@ -144,17 +145,18 @@ class WordRelation(Base):
     word: Mapped[Word] = relationship(back_populates="relations", foreign_keys=[word_id])
 
 
-class Tag(Base):
+class Tag(Owned, Base):
     __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("user_id", "name", name="uq_tags_user_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(50), unique=True)
+    name: Mapped[str] = mapped_column(String(50))
     color: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     words: Mapped[list[Word]] = relationship(secondary="word_tags", back_populates="tags")
 
 
-class WordTag(Base):
+class WordTag(Owned, Base):
     __tablename__ = "word_tags"
 
     word_id: Mapped[int] = mapped_column(ForeignKey("words.id", ondelete="CASCADE"), primary_key=True)

@@ -96,16 +96,26 @@
 
 ## 4-5. 보안·배포 규칙 (7단계)
 
-- 서버는 `127.0.0.1`에만 바인딩한다. 외부 공개(0.0.0.0, 포트 포워딩)는 하지 않는다 — 인증 기능이 없는 개인용 앱이다.
+- 내 PC 모드(로그인 없음)의 서버는 `127.0.0.1`에만 바인딩한다. 외부 공개는 로그인이 켜진 클라우드(Docker, `REQUIRE_LOGIN=true`)로만 한다.
 - 상태를 바꾸는 API는 출처 검사 미들웨어를 통과해야 한다. 새 화면 주소를 쓰면 `.env`의 `FRONTEND_ORIGIN`을 바꾼다(코드에 주소를 더하지 않는다).
 - 비밀값·개인 데이터는 Git에 올리지 않는다: `.env`, `backend/data/`, `backend/backups/`, `backend/uploads/`는 `.gitignore`. 커밋 전 `git status`로 확인한다.
 - 로그에는 예외 종류만 남기고 API Key·이미지·가사·단어 내용은 남기지 않는다.
 - E2E 화면 확인은 임시 DB·임시 백업 폴더를 쓰는 테스트 서버로만 한다. 실제 `kotoba.db`로 확인하지 않는다.
 - 새 무거운 라이브러리(차트 등)는 그 화면만 `React.lazy`로 불러온다.
 - API 호출은 반드시 `client.ts`의 `request`/`API_BASE`를 거친다(401이면 로그인 화면으로 돌아가는 처리가 여기에 있음). 화면 안 링크는 React Router로.
-- 클라우드 비밀값(`GEMINI_API_KEY`, `APP_PASSWORD_HASH`, `SESSION_SECRET`)은 Railway Variables에만. Dockerfile·저장소·`VITE_` 변수(화면에 노출됨)에 넣지 않는다.
+- 클라우드 비밀값(`GEMINI_API_KEY`, `APP_PASSWORD_HASH`, `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`)은 Railway Variables에만. Dockerfile·저장소·`VITE_` 변수(화면에 노출됨)에 넣지 않는다.
 - 새 API는 기본으로 로그인이 필요하다. 로그인 없이 열어야 하면 `main.py`의 `PUBLIC_API`에 넣고 이유를 주석으로 남긴다.
 - 데이터 경로는 `DATABASE_URL`·`BACKUP_DIR` 설정으로만 바꾼다(클라우드: `/data`). 코드에 경로를 박지 않는다.
+
+## 4-6. 여러 사용자 규칙 (회원가입)
+
+- 사용자 데이터 테이블은 반드시 `app.tenancy.Owned`를 상속한다(`user_id` 자동 저장 + 모든 ORM 조회·수정·삭제에 현재 사용자 조건 자동 추가).
+  ‘전체에서 하나’ 제약(이름·날짜·키)은 `UniqueConstraint("user_id", …)`로 만든다.
+- 사용자 데이터 API 라우터는 `main.py`에서 `Depends(require_user)`로 등록한다. 관리자 기능은 `require_admin`.
+- 사용자 구분 없이 전체를 다뤄야 할 때(관리자 통계·회원 삭제)만 `with all_users():` 를 쓴다. 원시 SQL(`text()`)로 사용자 데이터를 읽지 않는다(자동 조건이 안 붙음).
+- 요청 본문으로 받은 다른 행 id(단어 id 등)로 연결 행을 만들 때는 먼저 ORM 조회로 내 것인지 확인한다.
+- 사용자 Gemini Key는 `accounts.set_user_key`로만 저장(AES-GCM 암호화, 화면엔 끝 4자리). 서버 `GEMINI_API_KEY`는 관리자만 쓴다.
+- 새 기능 테스트에는 ‘두 사용자가 서로의 데이터를 볼 수 없음’ 검사를 함께 넣는다(`tests/test_multi_user.py` 참고).
 
 ## 5. 코드 구조 규칙
 

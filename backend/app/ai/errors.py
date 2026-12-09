@@ -14,7 +14,7 @@ class AIError(Exception):
 
 class AIUnavailable(AIError):
     status_code = 503
-    default_message = ("AI 기능이 꺼져 있습니다. backend/.env 파일에 GEMINI_API_KEY 를 설정한 뒤 서버를 다시 시작해 주세요. "
+    default_message = ("AI 기능을 쓰려면 Gemini API Key가 필요합니다. 더보기 → 내 계정에서 본인 Key를 등록해 주세요. "
                        "단어장·학습 기능은 AI 없이도 사용할 수 있습니다.")
 
 

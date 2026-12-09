@@ -12,11 +12,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.accounts import require_admin
 from app.database import get_db
 from app.models import Wordbook
 from app.services import backup, dashboard, mastery, stats, transfer
 
 router = APIRouter(prefix="/api", tags=["manage"])
+ADMIN = Depends(require_admin)  # 전체 DB 백업·복구는 관리자만
 
 
 class ConfirmBody(BaseModel):
@@ -107,7 +109,7 @@ def _backup_error(e: Exception) -> HTTPException:
     return HTTPException(400, detail=str(e))
 
 
-@router.get("/backups")
+@router.get("/backups", dependencies=[ADMIN])
 def list_backups(db: Session = Depends(get_db)):
     try:
         path = backup.db_file(db.get_bind())
@@ -119,7 +121,7 @@ def list_backups(db: Session = Depends(get_db)):
             "folder": "backend/backups" if not get_settings().backup_dir.strip() else "서버 영구 디스크"}
 
 
-@router.post("/backups", status_code=201)
+@router.post("/backups", status_code=201, dependencies=[ADMIN])
 def create_backup(db: Session = Depends(get_db)):
     try:
         return backup.create_backup(db.get_bind(), "manual")
@@ -127,7 +129,7 @@ def create_backup(db: Session = Depends(get_db)):
         raise _backup_error(e)
 
 
-@router.get("/backups/{name}")
+@router.get("/backups/{name}", dependencies=[ADMIN])
 def download_backup(name: str):
     try:
         p = backup.backup_path(name)
@@ -136,7 +138,7 @@ def download_backup(name: str):
     return FileResponse(p, media_type="application/octet-stream", filename=name, headers={"Cache-Control": "no-store"})
 
 
-@router.delete("/backups/{name}", status_code=204)
+@router.delete("/backups/{name}", status_code=204, dependencies=[ADMIN])
 def delete_backup(name: str):
     try:
         backup.delete_backup(name)
@@ -149,7 +151,7 @@ def _require(body: ConfirmBody, phrase: str) -> None:
         raise HTTPException(400, detail=f"확인 문구 ‘{phrase}’를 정확히 입력해야 진행합니다.")
 
 
-@router.post("/backups/{name}/restore")
+@router.post("/backups/{name}/restore", dependencies=[ADMIN])
 def restore_backup(name: str, body: ConfirmBody, db: Session = Depends(get_db)):
     _require(body, backup.CONFIRM_RESTORE)
     engine = db.get_bind()
@@ -160,7 +162,7 @@ def restore_backup(name: str, body: ConfirmBody, db: Session = Depends(get_db)):
         raise _backup_error(e)
 
 
-@router.post("/backups/upload")
+@router.post("/backups/upload", dependencies=[ADMIN])
 async def upload_backup(file: UploadFile = File(...), restore_now: bool = Form(False), confirm: str = Form(""),
                         db: Session = Depends(get_db)):
     """백업 파일 올리기(검사 후 backups 폴더에 보관). restore_now=true 이면 바로 복구한다."""

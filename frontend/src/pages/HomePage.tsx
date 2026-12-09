@@ -7,6 +7,7 @@ import { Button, Card, ErrorBox, Spinner } from "../components/ui";
 import { ProgressBar } from "../components/song-bits";
 import { Furigana, StatusBadge } from "../components/word-bits";
 import { useApp } from "../lib/AppContext";
+import { useAuth } from "../lib/auth";
 import { speechSupported } from "../lib/speech";
 import { pickDirection, saveFlash } from "../lib/study";
 
@@ -15,6 +16,7 @@ import { pickDirection, saveFlash } from "../lib/study";
  */
 export default function HomePage() {
   const { aiEnabled, toast } = useApp();
+  const { authRequired } = useAuth();
   const nav = useNavigate();
   const [d, setD] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +137,7 @@ export default function HomePage() {
           {aiEnabled === false && (
             <Card className="p-3 flex gap-2 items-start text-sm bg-sky/5">
               <Sparkles className="size-4 text-sky mt-0.5 shrink-0" aria-hidden />
-              <p className="text-muted">AI 기능이 꺼져 있습니다(GEMINI_API_KEY 미설정). 단어장·학습·통계는 그대로 쓸 수 있어요.</p>
+              <p className="text-muted">{authRequired ? "AI 기능을 쓰려면 Gemini API Key가 필요합니다(더보기 → 내 계정에서 등록)." : "AI 기능이 꺼져 있습니다(backend/.env 의 GEMINI_API_KEY 미설정)."} 단어장·학습·통계는 그대로 쓸 수 있어요.</p>
             </Card>
           )}
         </>

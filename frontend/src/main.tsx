@@ -31,6 +31,8 @@ import { EmptyState, Spinner } from "./components/ui";
 const SongAnalyzePage = lazy(() => import("./pages/SongAnalyzePage"));
 const ReviewPage = lazy(() => import("./pages/ReviewPage"));
 const StatsPage = lazy(() => import("./pages/StatsPage"));
+const AccountPage = lazy(() => import("./pages/AccountPage"));
+const AdminPage = lazy(() => import("./pages/AdminPage"));
 const lazyEl = (el: React.ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 import { Compass } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -65,6 +67,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="stats" element={lazyEl(<StatsPage />)} />
             <Route path="data" element={<DataPage />} />
             <Route path="more" element={<MorePage />} />
+            <Route path="account" element={lazyEl(<AccountPage />)} />
+            <Route path="admin" element={lazyEl(<AdminPage />)} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<EmptyState icon={<Compass className="size-6" />} title="페이지를 찾을 수 없습니다"
               action={<Link to="/" className="text-leaf-600 underline">홈으로</Link>} />} />

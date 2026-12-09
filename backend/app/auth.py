@@ -80,26 +80,30 @@ def _sign(payload: str) -> str:
     return hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
 
 
-def make_token(now: float | None = None) -> str:
+def make_token(user_id: int, session_version: int, now: float | None = None) -> str:
+    """세션 토큰: v2.사용자id.세션버전.만료시각.임의값.서명 — 서명이 맞고 만료 전이어야 유효."""
     exp = int((now or time.time()) + get_settings().session_days * 86400)
-    payload = f"v1.{exp}.{secrets.token_hex(8)}"
+    payload = f"v2.{int(user_id)}.{int(session_version)}.{exp}.{secrets.token_hex(8)}"
     return f"{payload}.{_sign(payload)}"
 
 
-def check_token(token: str | None, now: float | None = None) -> bool:
-    if not token:
-        return False
+def parse_token(token: str | None, now: float | None = None) -> tuple[int, int] | None:
+    """유효하면 (사용자 id, 세션 버전), 아니면 None."""
+    if not token or len(token) > 300:
+        return None
+    parts = token.split(".")
+    if len(parts) != 6 or parts[0] != "v2":
+        return None
+    payload, sig = ".".join(parts[:5]), parts[5]
+    if not hmac.compare_digest(_sign(payload), sig):
+        return None
     try:
-        v, exp, nonce, sig = token.split(".")
+        uid, sv, exp = int(parts[1]), int(parts[2]), int(parts[3])
     except ValueError:
-        return False
-    payload = f"{v}.{exp}.{nonce}"
-    if v != "v1" or not hmac.compare_digest(_sign(payload), sig):
-        return False
-    try:
-        return int(exp) > (now or time.time())
-    except ValueError:
-        return False
+        return None
+    if exp <= (now or time.time()):
+        return None
+    return uid, sv
 
 
 # ───────────── 로그인 실패 제한 ─────────────
@@ -146,6 +150,16 @@ def reset_all() -> None:
 
 if __name__ == "__main__":  # pragma: no cover - 대화형 도구
     import getpass
+    import sys
+
+    if "--secrets" in sys.argv:
+        print()
+        print("아래 두 줄을 Railway 서비스의 Variables 에 추가하세요(한 번 정하면 바꾸지 마세요).")
+        print("SESSION_SECRET 을 바꾸면 모두 다시 로그인해야 하고, DATA_ENCRYPTION_KEY 를 바꾸면 저장된 사용자 Gemini Key를 다시 등록해야 합니다.")
+        print()
+        print(f"SESSION_SECRET={secrets.token_hex(32)}")
+        print(f"DATA_ENCRYPTION_KEY={secrets.token_hex(32)}")
+        raise SystemExit(0)
 
     print("코토바 노트 로그인 비밀번호를 정합니다(8자 이상). 입력한 글자는 화면에 보이지 않습니다.")
     pw = getpass.getpass("비밀번호: ")
@@ -155,6 +169,8 @@ if __name__ == "__main__":  # pragma: no cover - 대화형 도구
         h = hash_password(pw)
     except AuthError as e:
         raise SystemExit(str(e))
-    print("\n아래 두 줄을 Railway 서비스의 Variables 에 그대로 추가하세요(비밀번호 원문은 넣지 않습니다).\n")
+    print()
+    print("아래 두 줄을 Railway 서비스의 Variables 에 그대로 추가하세요(비밀번호 원문은 넣지 않습니다).")
+    print()
     print(f"APP_PASSWORD_HASH={h}")
     print(f"SESSION_SECRET={secrets.token_hex(32)}")

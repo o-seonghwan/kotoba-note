@@ -66,7 +66,7 @@ UI는 **모바일 기준**입니다. 데스크톱에서도 화면 가운데에 �
 kotoba-note/
 ├─ backend/   app/(models, schemas, routers, services, nlp, ai, srs, lyrics), alembic/, tests/
 ├─ frontend/  src/(api, components, pages, lib)
-├─ scripts/   setup.bat, run.bat, test.bat, backup-db.bat, make-password.bat
+├─ scripts/   setup.bat, run.bat, test.bat, backup-db.bat, make-password.bat, make-secrets.bat
 ├─ Dockerfile · railway.json   클라우드(Railway) 배포 설정
 ├─ .github/workflows/pages.yml   GitHub Pages → 클라우드 주소 안내 페이지
 └─ ARCHITECTURE.md · SKILL.md · review.md
@@ -171,6 +171,32 @@ scripts\make-password.bat
 - 아이폰(Safari): 공유 버튼 → **홈 화면에 추가**
 - 안드로이드(Chrome): 메뉴(⋮) → **홈 화면에 추가** 또는 **앱 설치**
 
+**⑤ 여러 사람이 쓰기 — 구글 로그인 + 초대 코드 (선택)**
+
+설정하면 비밀번호 로그인 대신 **구글 계정으로 로그인**합니다. 처음 오는 사람은 관리자가 만든 **초대 코드**가 있어야 가입되고,
+각자의 단어장·학습 기록·노래·설정은 **완전히 따로** 보관됩니다(다른 사람 것은 보이지도, 바뀌지도 않음).
+지금까지의 단어장은 관리자(나)의 데이터로 그대로 남습니다.
+
+1. 비밀값 만들기 (내 PC): `scripts\make-secrets.bat` → `SESSION_SECRET=…`, `DATA_ENCRYPTION_KEY=…` 두 줄이 나옵니다.
+2. Google Cloud Console(console.cloud.google.com)에서 직접:
+   - 프로젝트 만들기 → **API 및 서비스 → OAuth 동의 화면**: 사용자 유형 ‘외부’, 앱 이름·지원 이메일 입력, 범위는 기본(email·profile·openid)만.
+     ‘게시 상태’를 **프로덕션**으로 바꾸면 테스트 사용자 등록 없이 누구나 구글 로그인 버튼을 쓸 수 있습니다(가입은 초대 코드로 막힘).
+   - **사용자 인증 정보 → 사용자 인증 정보 만들기 → OAuth 클라이언트 ID** → 유형 ‘웹 애플리케이션’ →
+     **승인된 JavaScript 원본**에 Railway 주소(예: `https://kotoba-note-production.up.railway.app`)를 넣고 만들기 → **클라이언트 ID**를 복사합니다.
+     (클라이언트 보안 비밀번호는 쓰지 않습니다.)
+3. Railway **Variables** 에 추가하고 배포합니다.
+   - `GOOGLE_CLIENT_ID` — 2에서 복사한 값(`….apps.googleusercontent.com`)
+   - `ADMIN_EMAIL` — 관리자가 될 내 구글 이메일. 이 계정으로 처음 로그인하면 기존 단어장과 연결됩니다.
+   - `SESSION_SECRET`, `DATA_ENCRYPTION_KEY` — 1에서 나온 값(`SESSION_SECRET`은 이미 있으면 그대로 둬도 됨)
+   - `APP_PASSWORD_HASH`는 지워도 됩니다(구글 로그인이 우선).
+4. 관리자 구글 계정으로 로그인 → 더보기 → **회원 관리** → 초대 코드 만들기 → 코드를 전달합니다.
+5. 초대받은 사람: 주소로 들어가 구글 로그인 → 초대 코드 입력 → 가입 완료.
+   AI 기능을 쓰려면 각자 더보기 → **내 계정**에서 본인 Gemini API Key를 등록합니다(서버에 암호화 보관, 사용량은 Key 주인에게 집계).
+   서버의 `GEMINI_API_KEY`는 **관리자만** 씁니다.
+
+- 전체 DB 백업·복구는 관리자만 할 수 있고, 다른 사람은 데이터 관리에서 **내 단어장 내보내기·가져오기·내 데이터 초기화**만 할 수 있습니다.
+- 관리자는 회원 관리에서 사용자를 사용 중지(즉시 로그아웃)하거나 삭제할 수 있고, 사용자는 내 계정에서 **회원 탈퇴**(내 데이터 전부 삭제)할 수 있습니다.
+
 이후 `main`에 push하면 Railway가 자동으로 다시 배포합니다(데이터는 Volume에 남음).
 GitHub Pages 주소(https://o-seonghwan.github.io/kotoba-note/)는 클라우드 주소로 이동시키는 안내 페이지입니다.
 저장소 Settings → Secrets and variables → Actions → **Variables** 에 `CLOUD_URL`(Railway 주소)을 넣고 Actions에서 ‘Deploy redirect page’를 다시 실행하면 자동 이동합니다.
@@ -224,7 +250,9 @@ scripts\test.bat
 
 ## 보안·개인정보
 
-- **클라우드**: 모든 API에 로그인이 필요합니다(1인용 비밀번호, scrypt 해시만 저장). 세션은 HttpOnly·Secure 쿠키로 30일 유지되고, 비밀번호를 15분에 5번(전체 20번) 틀리면 잠시 잠깁니다.
+- **클라우드**: 모든 API에 로그인이 필요합니다(구글 로그인 + 초대 코드, 또는 관리자 1명 비밀번호 — scrypt 해시만 저장). 세션은 서명된 HttpOnly·Secure 쿠키로 30일 유지되고, 로그인·초대 코드를 15분에 5번(전체 20번) 틀리면 잠시 잠깁니다.
+  구글 로그인은 구글이 발급한 ID 토큰의 서명·대상(Client ID)·만료·이메일 인증을 서버에서 확인합니다. 서버에는 구글 계정 고유 번호·이메일·이름만 저장합니다.
+  여러 사용자 모드에서는 모든 데이터 조회·수정에 ‘로그인한 사용자’ 조건이 자동으로 붙어 다른 사람의 데이터에 접근할 수 없습니다. 초대 코드는 해시로만 저장하고, 사용자 Gemini Key는 `DATA_ENCRYPTION_KEY`로 암호화(AES-GCM)해 보관합니다.
   단어장 DB와 백업은 Railway Volume(`/data`)에 저장되므로, 내 단어·학습 기록이 Railway 서버에 보관된다는 점을 알고 쓰세요. Gemini Key·비밀번호 해시는 Railway Variables에만 둡니다.
 - **내 PC 모드**: 서버는 `127.0.0.1`(내 컴퓨터)에서만 열립니다. 같은 와이파이의 다른 기기에서는 접속할 수 없습니다.
 - Docker 이미지에는 `.env`·DB·백업이 들어가지 않습니다(`.dockerignore`).
@@ -261,6 +289,10 @@ scripts\test.bat
 | 클라우드 주소에서 “비밀번호가 맞지 않습니다” | `make-password.bat`로 새로 만들어 Railway의 `APP_PASSWORD_HASH`를 바꾸면 재배포 후 새 비밀번호로 로그인 |
 | “여러 번 틀려 잠시 잠겼습니다” | 15분 기다리거나 Railway에서 서비스를 재시작 |
 | 클라우드 배포 후 단어장이 비어 있음 | Volume이 `/data`에 연결됐는지 확인. 처음이라면 ③처럼 백업 파일로 복구 |
+| 구글 로그인 버튼이 안 보이거나 “origin is not allowed” | Google Cloud의 OAuth 클라이언트 ‘승인된 JavaScript 원본’에 지금 주소(https://…up.railway.app)가 정확히 들어갔는지 확인(반영까지 몇 분 걸릴 수 있음). 광고 차단 확장 프로그램도 잠시 끄기 |
+| “처음 오셨네요. 초대 코드를 입력해 주세요” | 관리자에게 초대 코드를 받아 입력. 관리자 본인이라면 Railway의 `ADMIN_EMAIL`이 로그인한 구글 이메일과 같은지 확인 |
+| “서버에 DATA_ENCRYPTION_KEY…가 설정되지 않아” | `make-secrets.bat`로 만든 `DATA_ENCRYPTION_KEY`를 Railway Variables에 추가. 이 값을 바꾸면 사용자들이 Key를 다시 등록해야 함 |
+| AI 기능에서 “Gemini API Key가 필요합니다” | 더보기 → 내 계정에서 본인 Key 등록 |
 | 클라우드에서 계속 로그인 화면으로 돌아감 | `SESSION_SECRET`가 설정됐는지 확인(없으면 재시작할 때마다 로그아웃) |
 | Railway 배포 실패(Healthcheck) | Deployments → View logs 에서 오류 확인. 메모리 부족이면 서비스 메모리 한도를 올리기 |
 | “허용되지 않은 출처에서 온 요청이라 거절했습니다” | 앱을 `http://localhost:5173`로 열었는지 확인. 다른 주소·포트로 쓰려면 `backend\.env`의 `FRONTEND_ORIGIN`을 그 주소로 바꾸고 백엔드 재시작 |

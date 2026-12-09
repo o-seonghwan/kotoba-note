@@ -30,11 +30,19 @@ class Settings(BaseSettings):
     # ── 클라우드 배포 ──
     # 백업 폴더. 비우면 backend/backups. 클라우드에서는 영구 디스크 경로(/data/backups)로 지정한다.
     backup_dir: str = ""
-    # 1인용 로그인. APP_PASSWORD_HASH 를 설정하면 모든 API에 로그인이 필요하다(비우면 로그인 없음 = 내 PC 전용).
-    # 값 만들기: backend 폴더에서  .venv\Scripts\python -m app.auth
+    # ── 로그인 ──
+    # 구글 로그인(여러 사용자): GOOGLE_CLIENT_ID 가 있으면 켜진다. 새 사용자는 초대 코드가 있어야 가입할 수 있다.
+    google_client_id: str = ""
+    # 이 이메일로 처음 구글 로그인한 계정이 관리자(기존 데이터의 소유자, 1번 사용자)가 된다
+    admin_email: str = ""
+    # (예전 방식) 관리자 1명용 비밀번호 로그인. GOOGLE_CLIENT_ID 가 없을 때만 쓴다.
     app_password_hash: SecretStr | None = None
     session_secret: SecretStr | None = None
     session_days: int = Field(default=30, ge=1, le=365)
+    # 사용자별 Gemini Key 를 암호화하는 서버 비밀키(64자리 16진수). scripts\make-secrets.bat 으로 만든다.
+    data_encryption_key: SecretStr | None = None
+    # 클라우드(Docker)에서는 true: 로그인 설정이 없으면 API를 열지 않는다(실수로 공개되는 것을 막음)
+    require_login: bool = False
     # 빌드된 화면(frontend/dist)을 이 서버에서 함께 제공할지. Docker 이미지에서는 켠다.
     serve_frontend: bool = False
     static_dir: str = ""
@@ -43,8 +51,17 @@ class Settings(BaseSettings):
     run_migrations_on_startup: bool = True
 
     @property
+    def auth_mode(self) -> str:
+        """google(여러 사용자) / password(관리자 1명) / none(내 PC 전용, 로그인 없음)"""
+        if self.google_client_id.strip():
+            return "google"
+        if self.app_password_hash and self.app_password_hash.get_secret_value().strip():
+            return "password"
+        return "none"
+
+    @property
     def auth_required(self) -> bool:
-        return bool(self.app_password_hash and self.app_password_hash.get_secret_value().strip())
+        return self.auth_mode != "none"
 
     @property
     def resolved_backup_dir(self) -> Path:

@@ -11,11 +11,11 @@ def test_migration_creates_all_tables_and_keeps_data(tmp_path):
     eng = create_engine(url)
     tables = set(inspect(eng).get_table_names()) - {"alembic_version"}
     assert tables == set(Base.metadata.tables)
-    assert len(tables) == 23
+    assert len(tables) == 25  # 사용자 데이터 23 + users·invites
     with eng.begin() as c:
-        c.execute(text("INSERT INTO words (surface, lemma, pos, favorite, sense_group, lemma_norm, reading_norm, status,"
+        c.execute(text("INSERT INTO words (user_id, surface, lemma, pos, favorite, sense_group, lemma_norm, reading_norm, status,"
                        " proficiency, study_count, correct_count, wrong_count, streak, field_origins, user_edited, extra)"
-                       " VALUES ('猫','猫','noun',0,0,'猫','ねこ','unlearned',0,0,0,0,0,'{}','[]','{}')"))
+                       " VALUES (1,'猫','猫','noun',0,0,'猫','ねこ','unlearned',0,0,0,0,0,'{}','[]','{}')"))
     upgrade(url)  # 이미 최신이면 아무 것도 바꾸지 않음
     with eng.connect() as c:
         assert c.execute(text("SELECT count(*) FROM words")).scalar() == 1

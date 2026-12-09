@@ -49,7 +49,13 @@ kotoba-note/
   (다른 웹사이트가 폼 전송으로 가져오기·복구·초기화를 일으키는 CSRF 방지). `Origin`이 없는 요청(curl·테스트)은 허용.
 - **배포 방식(클라우드)**: Railway에서 Docker 이미지 하나가 빌드된 화면(`/app/static`)과 API(`/api`)를 **같은 주소**로 제공한다.
   DB·백업은 Railway Volume(`/data`)의 SQLite. 같은 주소라 로그인 쿠키(HttpOnly·Secure·SameSite=Lax)가 휴대폰 브라우저에서도 막히지 않고, 홈 화면 설치(PWA)가 된다.
-  `APP_PASSWORD_HASH`가 있으면 `main.py`의 `_guard` 미들웨어가 공개 API(`/api/health`, `/api/auth/*`) 외에는 세션을 요구한다(401). 없으면 내 PC 전용 모드(로그인 없음).
+  로그인 방식은 설정으로 정한다: `GOOGLE_CLIENT_ID`가 있으면 **구글 로그인 + 초대 코드 가입(여러 사용자)**, `APP_PASSWORD_HASH`만 있으면 관리자 1명 비밀번호, 둘 다 없으면 내 PC 전용(로그인 없음, 1번 사용자).
+  `_guard` 미들웨어가 공개 API(`/api/health`, `/api/auth/*`) 외에는 서명된 세션 쿠키(`v2.사용자id.세션버전.만료.임의값.서명`)를 요구하고(401),
+  사용자 데이터 라우터마다 `require_user`가 사용자(활성·세션 버전)를 확인한 뒤 요청 동안 `current_user_id`·AI Key를 고정한다.
+- **사용자별 데이터 분리**(`app/tenancy.py`): 23개 사용자 데이터 테이블이 모두 `user_id`(users.id, ON DELETE CASCADE)를 가진다.
+  SQLAlchemy `do_orm_execute` 이벤트가 모든 ORM SELECT/UPDATE/DELETE에 `user_id = 현재 사용자` 조건(`with_loader_criteria`)을 붙이고, INSERT 때는 열 기본값으로 현재 사용자를 넣는다.
+  사용자 정보 없이 조회하면 아무것도 보이지 않는다. 관리자 전체 백업은 DB 파일 단위(관리자 전용), 일반 사용자는 내보내기·가져오기·내 데이터 초기화만.
+- **AI Key**: 사용자 본인 Key(AES-GCM, `DATA_ENCRYPTION_KEY`로 암호화해 `users.gemini_key_enc`) → 없으면 관리자만 서버 `GEMINI_API_KEY`. AI 캐시·분당 호출 제한도 사용자별.
   출처 검사는 허용 목록 + 같은 주소(프록시의 `X-Forwarded-Host/Proto` 기준)를 통과시킨다. GitHub Pages는 클라우드 주소 안내 페이지만 배포한다.
 - **지연 로딩(7단계)**: Recharts를 쓰는 통계·복습 센터·가사 분석 화면은 `React.lazy`로 분리해 첫 화면 번들을 줄인다.
 
@@ -229,7 +235,10 @@ erDiagram
     }
 ```
 
-### 테이블 목록 (요구된 23개)
+### 테이블 목록 (요구된 23개 + 여러 사용자용 users·invites)
+
+> 회원가입 추가 후: 아래 23개 테이블 모두 `user_id` 열이 있고, 이름·날짜 등의 UNIQUE 는 `(user_id, …)` 기준이다.
+> `users`(구글 sub·이메일·이름·관리자·활성·세션 버전·암호화된 Gemini Key), `invites`(초대 코드 해시·끝 4자리·사용 횟수·만료·취소).
 
 | 테이블 | 역할 | 주요 제약 |
 |---|---|---|
