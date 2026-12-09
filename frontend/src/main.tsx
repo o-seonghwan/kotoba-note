@@ -37,7 +37,7 @@ import { Link } from "react-router-dom";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AppProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/+$/, "") || undefined}>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />

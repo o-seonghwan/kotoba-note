@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 // 개발 중에는 /api 요청을 FastAPI(8000)로 넘긴다 → API Key는 브라우저에 노출되지 않음
+// GitHub Pages 빌드: PAGES_BASE=/kotoba-note/ (저장소 이름 경로). 로컬 개발은 "/"
 export default defineConfig({
+  base: process.env.PAGES_BASE || "/",
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,

@@ -31,7 +31,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Kotoba Note API", version="0.1.0", lifespan=lifespan)
 
-ALLOWED_ORIGINS = sorted({get_settings().frontend_origin.rstrip("/"), "http://127.0.0.1:5173", "http://localhost:5173"})
+ALLOWED_ORIGINS = sorted({o.rstrip("/") for o in (get_settings().frontend_origin, get_settings().pages_origin,
+                                                    "http://127.0.0.1:5173", "http://localhost:5173") if o and o.strip()})
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 app.add_middleware(
@@ -51,7 +52,12 @@ async def _block_foreign_origin(request: Request, call_next):
     if request.method not in SAFE_METHODS and origin and origin.rstrip("/") not in ALLOWED_ORIGINS:
         log.warning("허용되지 않은 출처의 요청을 거절했습니다: %s %s", request.method, request.url.path)
         return JSONResponse(status_code=403, content={"detail": "허용되지 않은 출처에서 온 요청이라 거절했습니다. 코토바 노트 화면에서 다시 시도해 주세요."})
-    return await call_next(request)
+    response = await call_next(request)
+    # GitHub Pages(https) 화면이 내 PC(127.0.0.1)로 요청할 때 브라우저의 로컬 네트워크 접근 사전 확인에 응답한다(허용 출처만)
+    if (request.method == "OPTIONS" and origin and origin.rstrip("/") in ALLOWED_ORIGINS
+            and request.headers.get("access-control-request-private-network") == "true"):
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
 
 
 @app.exception_handler(AIError)

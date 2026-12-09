@@ -18,17 +18,27 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 백엔드 주소. 개발(npm run dev)에서는 비워 두고 Vite 프록시(/api → 127.0.0.1:8000)를 쓴다.
+ * GitHub Pages 빌드에서는 VITE_API_BASE=http://127.0.0.1:8000 → 화면은 Pages, 데이터·AI는 내 PC 백엔드.
+ */
+export const API_BASE = String(import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
+export const IS_REMOTE_UI = API_BASE !== "";
+const OFFLINE_MSG = IS_REMOTE_UI
+  ? "내 PC의 백엔드에 연결할 수 없습니다. PC에서 scripts\\run-backend.bat 을 실행했는지, 브라우저가 ‘로컬 네트워크 접근’을 허용했는지 확인해 주세요."
+  : "서버에 연결할 수 없습니다. 백엔드(run.bat)가 실행 중인지 확인해 주세요.";
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
     if (init.signal?.aborted) throw new DOMException("aborted", "AbortError");
-    res = await fetch(path, {
+    res = await fetch(API_BASE + path, {
       ...init,
       headers: init.body instanceof FormData ? init.headers : { "Content-Type": "application/json", ...init.headers },
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw new ApiError(-1, "분석을 취소했습니다.");
-    throw new ApiError(0, "서버에 연결할 수 없습니다. 백엔드(run.bat)가 실행 중인지 확인해 주세요.");
+    throw new ApiError(0, OFFLINE_MSG);
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
@@ -170,7 +180,7 @@ export const api = {
   dashboard: () => request<Dashboard>("/api/dashboard"),
   stats: (days: number, group: "day" | "week" | "month") => request<StatsOverview>(`/api/stats${qs({ days: String(days), group })}`),
   calendar: () => request<CalendarData>("/api/stats/calendar"),
-  exportUrl: (format: "csv" | "json" | "anki", wordbook_id?: number | null) => `/api/export/words${qs({ format, wordbook_id })}`,
+  exportUrl: (format: "csv" | "json" | "anki", wordbook_id?: number | null) => `${API_BASE}/api/export/words${qs({ format, wordbook_id })}`,
   importPreview: (file: File) => {
     const fd = new FormData();
     fd.append("file", file, file.name);
@@ -187,7 +197,7 @@ export const api = {
   },
   backups: () => request<{ supported: boolean; items: BackupItem[]; db_size: number | null; folder: string }>("/api/backups"),
   createBackup: () => request<BackupItem>("/api/backups", { method: "POST" }),
-  backupUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}`,
+  backupUrl: (name: string) => `${API_BASE}/api/backups/${encodeURIComponent(name)}`,
   deleteBackup: (name: string) => request<void>(`/api/backups/${encodeURIComponent(name)}`, { method: "DELETE" }),
   restoreBackup: (name: string, confirm: string) =>
     request<{ restored_words: number; pre_restore_backup: string }>(`/api/backups/${encodeURIComponent(name)}/restore`, { method: "POST", body: json({ confirm }) }),

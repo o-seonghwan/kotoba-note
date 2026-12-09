@@ -65,7 +65,8 @@ UI는 **모바일 기준**입니다. 데스크톱에서도 화면 가운데에 �
 kotoba-note/
 ├─ backend/   app/(models, schemas, routers, services, nlp, ai, srs, lyrics), alembic/, tests/
 ├─ frontend/  src/(api, components, pages, lib)
-├─ scripts/   setup.bat, run.bat, test.bat, backup-db.bat
+├─ scripts/   setup.bat, run-backend.bat, run.bat, test.bat, backup-db.bat
+├─ .github/workflows/pages.yml   화면을 GitHub Pages로 배포
 └─ ARCHITECTURE.md · SKILL.md · review.md
 ```
 
@@ -135,6 +136,25 @@ AI가 꺼져 있어도 플래시카드·퀴즈·복습·오답 노트는 모두 
 
 ## 실행
 
+### 방법 1. GitHub Pages 화면 + 내 PC 백엔드 (기본)
+
+화면은 **https://o-seonghwan.github.io/kotoba-note/** 에서 열고, 단어장 DB·AI 호출은 내 PC의 백엔드가 처리합니다.
+Node.js 없이도 쓸 수 있고(설치 시에는 필요), 데이터와 Gemini Key는 PC 밖으로 나가지 않습니다.
+
+```powershell
+scripts\run-backend.bat
+```
+
+1. 백엔드 창(127.0.0.1:8000)이 뜨고 브라우저에 Pages 주소가 열립니다. 백엔드 창은 켜 두세요.
+2. 처음 열 때 Chrome·Edge가 **‘로컬 네트워크의 기기에 접근’** 권한을 물으면 **허용**을 누릅니다(내 PC의 백엔드에 연결하기 위함).
+3. Chrome 또는 Edge를 권장합니다. Safari는 https 페이지에서 http://127.0.0.1 연결을 막을 수 있습니다.
+4. 같은 PC에서만 동작합니다(휴대폰에서 Pages 주소를 열어도 PC의 백엔드에는 연결되지 않음).
+
+화면 코드(`frontend/`)를 고쳐 `main`에 push하면 GitHub Actions(`.github/workflows/pages.yml`)가 자동으로 다시 배포합니다.
+Pages 화면과 로컬 개발 화면(localhost:5173)은 주소가 달라 화면 설정(다크 모드 등)·플래시카드 이어하기가 따로 저장됩니다. 단어·학습 기록은 같은 DB를 씁니다.
+
+### 방법 2. 모두 내 PC에서 (개발용)
+
 ```powershell
 scripts\run.bat
 ```
@@ -182,8 +202,9 @@ scripts\test.bat
 ## 보안·개인정보
 
 - 서버는 `127.0.0.1`(내 컴퓨터)에서만 열립니다. 같은 와이파이의 다른 기기에서는 접속할 수 없습니다.
+- GitHub Pages에는 화면 파일만 올라갑니다. DB·백업·`.env`·Gemini Key는 배포되지 않습니다. Pages 화면은 브라우저 안에서 내 PC의 `127.0.0.1:8000`으로만 요청합니다.
 - Gemini API Key는 `backend\.env`에만 저장하고 브라우저·로그·DB에 남기지 않습니다. `.env`·`backend\data`·`backend\backups`는 Git에 올라가지 않습니다(`.gitignore`).
-- 다른 웹사이트가 열린 상태에서 그 사이트가 몰래 로컬 서버로 단어 삭제·복구·가져오기 요청을 보내지 못하도록, 허용된 화면 주소(`http://localhost:5173`, `http://127.0.0.1:5173`, `.env`의 `FRONTEND_ORIGIN`)가 아닌 곳에서 온 변경 요청은 거절합니다(403).
+- 다른 웹사이트가 열린 상태에서 그 사이트가 몰래 로컬 서버로 단어 삭제·복구·가져오기 요청을 보내지 못하도록, 허용된 화면 주소(`http://localhost:5173`, `http://127.0.0.1:5173`, `.env`의 `FRONTEND_ORIGIN`·`PAGES_ORIGIN`)가 아닌 곳에서 온 변경 요청은 거절합니다(403).
 - AI로 보내는 데이터: 사진 스캔 이미지(EXIF 제거 사본), 가사 사진, 가사 분석 시 단어 목록(선택), 독해·비교·검토용 단어. 보내기 전에 화면에서 안내합니다.
 - 내보낸 CSV는 엑셀 수식 실행을 막기 위해 `=`·`+`·`-`·`@`로 시작하는 칸 앞에 `'`를 붙입니다.
 
@@ -212,6 +233,8 @@ scripts\test.bat
 | 듣기 퀴즈에서 "일본어 음성이 설치되어 있지 않습니다" | Windows 설정 → 시간 및 언어 → 음성 → 일본어 음성 추가 후 브라우저 재시작. 그동안은 '글자로 보기'로 풀 수 있음 |
 | 플래시카드 이어하기가 안 보임 | 진행 상태는 그 브라우저에만 저장됩니다. 다른 브라우저·시크릿 창에서는 새로 시작하세요 |
 | TXT 가사 글자가 깨짐 | 파일을 UTF-8로 다시 저장해 올리기 (UTF-8·Shift_JIS·EUC-JP·UTF-16 자동 판별) |
+| Pages 화면에서 “내 PC의 백엔드에 연결할 수 없습니다” | `scripts\run-backend.bat`로 백엔드를 켰는지 확인. 주소창 왼쪽 사이트 설정에서 ‘로컬 네트워크 접근’을 허용으로 바꾼 뒤 새로고침 |
+| Pages 주소가 404 | 저장소 Settings → Pages의 Source가 ‘GitHub Actions’인지, Actions 탭의 배포가 성공했는지 확인 |
 | “허용되지 않은 출처에서 온 요청이라 거절했습니다” | 앱을 `http://localhost:5173`로 열었는지 확인. 다른 주소·포트로 쓰려면 `backend\.env`의 `FRONTEND_ORIGIN`을 그 주소로 바꾸고 백엔드 재시작 |
 | 홈·통계 숫자가 0으로 보임 | 학습한 날의 기록만 집계합니다. 플래시카드·퀴즈를 한 번 하면 채워집니다 |
 | 복구 후 화면이 이전 데이터로 보임 | 브라우저를 새로고침하세요 |

@@ -374,3 +374,22 @@
 - 실제 Gemini Key로 AI 기능 품질 확인 후 프롬프트 조정.
 - PWA(홈 화면 설치·오프라인 복습), 여러 기기 동기화.
 - 프론트엔드 화면 단위 자동 테스트(현재는 타입 검사 + 수동 E2E).
+
+---
+
+## 추가: GitHub Pages 배포 방식으로 변경 (2026-12-09)
+
+### 변경 내용
+- 화면은 GitHub Pages(https://o-seonghwan.github.io/kotoba-note/), 데이터·AI는 내 PC 백엔드(127.0.0.1:8000)로 분리.
+- 프론트: `API_BASE`(빌드 변수 `VITE_API_BASE`)로 백엔드 주소 지정, `PAGES_BASE`로 경로(`/kotoba-note/`) 지정, 라우터 `basename`, 연결 실패 시 Pages 전용 안내.
+- 백엔드: `PAGES_ORIGIN`(기본 `https://o-seonghwan.github.io`)을 CORS·출처 검사 허용 목록에 추가, 로컬 네트워크 접근 사전 확인 응답 헤더(허용 출처만).
+- 배포: `.github/workflows/pages.yml`(main push 시 화면만 빌드·배포, 새로고침 대비 404.html), `scripts/run-backend.bat`(백엔드만 실행 후 Pages 주소 열기).
+- 저장소를 공개로 전환하기 전에 커밋 작성자 이메일을 GitHub noreply 주소로 바꿈.
+
+### 테스트
+- 백엔드 pytest 159개 통과(Pages 출처 허용·다른 github.io 거절·로컬 네트워크 사전 확인 2개 추가).
+- `tsc -b` 오류 0, Pages 설정 빌드에서 자산 경로가 `/kotoba-note/`로 시작함을 확인.
+
+### 한계
+- PC에서 백엔드를 켠 상태로, 같은 PC의 Chrome·Edge에서만 동작. 휴대폰 단독 사용은 불가.
+- `o-seonghwan.github.io`의 다른 Pages 저장소도 같은 출처라 백엔드 허용 대상이 됨(본인 저장소만 해당).

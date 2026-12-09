@@ -94,3 +94,26 @@ def test_backup_name_traversal_rejected(client):
     for name in ["..%2Fkotoba.db", "kotoba.db", "manual-x.db"]:
         r = client.get(f"/api/backups/{name}")
         assert r.status_code in (400, 404), name
+
+
+# ───────────── GitHub Pages 화면 ─────────────
+
+PAGES = "https://o-seonghwan.github.io"
+
+
+def test_pages_origin_allowed(client):
+    assert PAGES in ALLOWED_ORIGINS
+    r = client.post("/api/words", json={"surface": "空", "hiragana": "そら"}, headers={"Origin": PAGES})
+    assert r.status_code == 201
+    assert r.headers.get("access-control-allow-origin") == PAGES
+    # 같은 github.io 의 다른 사용자 주소는 허용하지 않는다
+    r = client.post("/api/words", json={"surface": "海", "hiragana": "うみ"}, headers={"Origin": "https://someone-else.github.io"})
+    assert r.status_code == 403
+
+
+def test_private_network_preflight_only_for_allowed(client):
+    h = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Private-Network": "true"}
+    ok = client.options("/api/words", headers={"Origin": PAGES, **h})
+    assert ok.headers.get("access-control-allow-private-network") == "true"
+    bad = client.options("/api/words", headers={"Origin": EVIL, **h})
+    assert bad.headers.get("access-control-allow-private-network") is None

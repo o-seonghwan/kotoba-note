@@ -47,6 +47,9 @@ kotoba-note/
 - **로컬 전용·교차 출처 차단(7단계)**: 서버는 `127.0.0.1`에만 연다. CORS는 허용 화면 주소만 응답을 읽게 하고, `main.py`의 출처 검사 미들웨어가
   허용 목록(`FRONTEND_ORIGIN`, `http://localhost:5173`, `http://127.0.0.1:5173`)에 없는 `Origin`의 POST·PUT·PATCH·DELETE를 403으로 거절한다
   (다른 웹사이트가 폼 전송으로 가져오기·복구·초기화를 일으키는 CSRF 방지). `Origin`이 없는 요청(curl·테스트)은 허용.
+- **배포 방식**: 화면(`frontend/dist`)만 GitHub Pages(`/kotoba-note/` 경로)로 배포하고, 백엔드는 사용자 PC의 `127.0.0.1:8000`에서 실행한다.
+  빌드 시 `PAGES_BASE`(경로)·`VITE_API_BASE`(백엔드 주소)를 넣고, 개발 모드는 둘 다 비워 Vite 프록시를 쓴다.
+  https 화면 → 로컬 백엔드 요청은 브라우저의 로컬 네트워크 접근 사전 확인(`Access-Control-Request-Private-Network`)을 거치며, 허용 출처에만 응답한다.
 - **지연 로딩(7단계)**: Recharts를 쓰는 통계·복습 센터·가사 분석 화면은 `React.lazy`로 분리해 첫 화면 번들을 줄인다.
 
 ---

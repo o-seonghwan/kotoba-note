@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'kotoba.db').as_posix()}"
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     frontend_origin: str = "http://localhost:5173"
+    # GitHub Pages 로 연 화면의 출처(주소의 https://사용자명.github.io 부분). 비우면 Pages 화면을 허용하지 않는다.
+    pages_origin: str = "https://o-seonghwan.github.io"
 
     # 테스트에서는 시작 시 마이그레이션을 건너뛴다
     run_migrations_on_startup: bool = True
