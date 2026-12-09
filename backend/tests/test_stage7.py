@@ -113,7 +113,9 @@ def test_pages_origin_allowed(client):
 
 def test_private_network_preflight_only_for_allowed(client):
     h = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Private-Network": "true"}
-    ok = client.options("/api/words", headers={"Origin": PAGES, **h})
+    ok = client.options("/api/words", headers={"Origin": PAGES, "Access-Control-Request-Headers": "content-type", **h})
+    assert ok.status_code == 200
     assert ok.headers.get("access-control-allow-private-network") == "true"
     bad = client.options("/api/words", headers={"Origin": EVIL, **h})
-    assert bad.headers.get("access-control-allow-private-network") is None
+    assert bad.status_code == 400
+    assert bad.headers.get("access-control-allow-origin") is None
