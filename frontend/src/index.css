@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* 다크 모드: <html class="dark"> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Noto Sans KR", "Noto Sans JP", system-ui, sans-serif;
+  --font-jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+
+  /* 따뜻한 학습 노트 팔레트 */
+  --color-paper: #f7f4ec;      /* 아이보리 배경 */
+  --color-card: #fffdf8;       /* 카드 흰색 */
+  --color-line: #e7e1d3;       /* 경계선 */
+  --color-ink: #2f2c27;        /* 본문 */
+  --color-muted: #7a7366;      /* 보조 텍스트 */
+  --color-leaf-50: #eef4ef;
+  --color-leaf-100: #dce9df;
+  --color-leaf-300: #9dbfa5;
+  --color-leaf-500: #4f7a5c;   /* 차분한 녹색 포인트 */
+  --color-leaf-600: #426a4e;
+  --color-leaf-700: #36573f;
+  --color-sun: #c98a2b;
+  --color-berry: #b5534b;
+  --color-sky: #4a78a8;
+  /* 통계 차트 2계열 (색약 구분 검증: validate_palette 통과) */
+  --color-chart-1: #2f7d4f;
+  --color-chart-2: #d08a2c;
+}
+
+:root {
+  --jp-scale: 1;
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-paper: #1b1d1a;
+  --color-card: #242723;
+  --color-line: #383c36;
+  --color-ink: #ebe7dc;
+  --color-muted: #a39d8f;
+  --color-leaf-50: #233128;
+  --color-leaf-100: #2b3d31;
+  --color-leaf-300: #557a5f;
+  --color-leaf-500: #7fb08b;
+  --color-leaf-600: #93bf9e;
+  --color-leaf-700: #b3d4bb;
+  --color-chart-1: #2b844e;
+  --color-chart-2: #d38d2e;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 일본어 텍스트. 글자 크기 배율은 안쪽 .jp-scale 요소에 적용한다
+   (바깥 요소의 text-* 유틸리티 크기를 기준으로 배율을 곱하기 위해) */
+@layer base {
+  .jp { font-family: var(--font-jp); }
+}
+.jp-scale { font-size: calc(1em * var(--jp-scale)); }
+ruby rt { font-size: 0.5em; color: var(--color-muted); font-weight: 400; }
+.hide-furigana rt { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -1,0 +1,36 @@
+import { Link } from "react-router-dom";
+import { BarChart3, BookOpenText, ChevronRight, Database, GitCompareArrows, ListX, Music, Settings } from "lucide-react";
+import { TopBar } from "../components/AppShell";
+import { Card } from "../components/ui";
+
+const ITEMS = [
+  { to: "/stats", Icon: BarChart3, title: "학습 통계", desc: "학습량·정답률·학습 달력·노래별 완료율" },
+  { to: "/data", Icon: Database, title: "데이터 관리", desc: "가져오기·내보내기(CSV·JSON·Anki)·백업·복구·초기화" },
+  { to: "/mistakes", Icon: ListX, title: "오답 노트", desc: "틀린 단어와 오답 유형" },
+  { to: "/reading", Icon: BookOpenText, title: "AI 독해", desc: "내 단어로 만든 지문 읽기" },
+  { to: "/compare", Icon: GitCompareArrows, title: "단어 비교", desc: "비슷한 단어의 차이" },
+  { to: "/songs", Icon: Music, title: "음악 학습", desc: "노래별 단어장과 학습 현황" },
+  { to: "/settings", Icon: Settings, title: "설정", desc: "학습 목표·화면·발음·암기 기준" },
+];
+
+/** 더보기 — 하단 탭에 없는 화면 모음 */
+export default function MorePage() {
+  return (
+    <div>
+      <TopBar title="더보기" />
+      <ul className="p-4 space-y-2">
+        {ITEMS.map(({ to, Icon, title, desc }) => (
+          <li key={to}>
+            <Link to={to}>
+              <Card className="p-3.5 flex items-center gap-3 hover:bg-leaf-50">
+                <span className="size-10 rounded-xl bg-leaf-50 text-leaf-600 flex items-center justify-center shrink-0"><Icon className="size-5" aria-hidden /></span>
+                <span className="flex-1 min-w-0"><span className="font-medium block">{title}</span><span className="text-xs text-muted block truncate">{desc}</span></span>
+                <ChevronRight className="size-5 text-muted" aria-hidden />
+              </Card>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
